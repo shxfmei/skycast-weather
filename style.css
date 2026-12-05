@@ -750,6 +750,25 @@ body {
   }
 }
 
+/* 放低一行的环境与日照指标行 */
+.metrics-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+@media (min-width: 768px) {
+  .metrics-sub-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 22px;
+    padding-top: 18px;
+  }
+}
+
 .metric-box {
   background: rgba(10, 16, 26, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.05);

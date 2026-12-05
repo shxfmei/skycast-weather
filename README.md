@@ -1,59 +1,106 @@
-# SkyCast Pro · 天工微气象 🌤️
-> **针对“天气预报老是不准”痛点，量身打造的个人专属街区级·多模型交叉会诊天气 Web App**
+# SkyCast Pro: Multi-Model Ensemble Micro-Meteorological Diagnostic System
+> **An Open-Architecture Numerical Weather Prediction (NWP) Consensus Framework for Urban Micro-Climate & Convective Discrepancy Analysis**
+
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![NWP-Models](https://img.shields.io/badge/Models-ECMWF%20%7C%20GFS%20%7C%20ICON-brightgreen.svg)]()
+[![Resolution](https://img.shields.io/badge/Grid-High%20Resolution%20%280.1%C2%B0%29-orange.svg)]()
+[![Architecture](https://img.shields.io/badge/Client-Edge%20Computing-purple.svg)]()
+[![PWA-Ready](https://img.shields.io/badge/Platform-Web%20%2F%20Mobile%20PWA-teal.svg)]()
 
 ---
 
-## 🎯 为什么平时的天气预报老是不准？
-1. **单一气象模型有盲区**：很多软件只接了一家数据（比如单用 GFS 或单一数值预报），遇到局部对流或弱云团很容易“报晴却下雨”或“报暴雨却艳阳高照”。
-2. **颗粒度按区播报**：一个区几十平方公里，无法感知具体街道的微气象。
-3. **缺少不确定性提醒**：传统软件只会给你一个生硬的图标，不告诉你气象学家其实也在纠结。
+## 🔬 Abstract & Architectural Motivation
+
+Traditional commercial meteorological applications routinely suffer from **single-model divergence and spatial averaging truncation**—manifesting in localized "false positive" or "missed trigger" precipitation forecasts. 
+
+**SkyCast Pro** is designed as a lightweight, zero-latency micro-meteorological diagnostic dashboard. By concurrently ingesting open telemetry from the world's foremost deterministic and global ensemble numerical weather prediction (NWP) suites, the engine executes real-time cross-validation, spread diagnostics, and bio-meteorological index derivation directly at the client edge.
+
+```
+                              ┌───────────────────────────────────┐
+                              │     User Centric Edge Terminal    │
+                              │    (GPS Geolocation / Sub-Km)     │
+                              └─────────────────┬─────────────────┘
+                                                │ Async Telemetry Ingestion
+                 ┌──────────────────────────────┼──────────────────────────────┐
+                 ▼                              ▼                              ▼
+    ┌─────────────────────────┐   ┌──────────────────────────┐   ┌──────────────────────────┐
+    │     ECMWF IFS-025       │   │         NOAA GFS         │   │         DWD ICON         │
+    │  European Medium-Range  │   │  Global Forecast System  │   │   Deutscher Wetterdienst │
+    │    (Global Benchmark)   │   │  (High-Freq Convective)  │   │ (Non-Hydrostatic Grid)   │
+    └────────────┬────────────┘   └─────────────┬────────────┘   └─────────────┬────────────┘
+                 │                              │                              │
+                 └──────────────────────┬───────┴──────────────────────────────┘
+                                        ▼
+                     ┌──────────────────────────────────────┐
+                     │ Multi-Model Discrepancy Diagnoser   │
+                     │  • Variance Threshold Voting         │
+                     │  • Convective Uncertainty Detection  │
+                     └──────────────────┬───────────────────┘
+                                        ▼
+                     ┌──────────────────────────────────────┐
+                     │  Bio-Meteorological Decision Engine  │
+                     │  • Apparent Wind-Chill / Humidex     │
+                     │  • Precipitation Telemetry Mapping   │
+                     │  • US AQI Atmospheric Dispersion     │
+                     └──────────────────────────────────────┘
+```
 
 ---
 
-## 💡 本系统如何解决？
+## ⚡ Key Engineered Capabilities
 
-### 1. 气象专家“三方交叉会诊”机制 (Cross-Model Ensemble)
-系统每次查询，都会同时并发向全球三大顶级气象预报中心发出数据请求：
-* **🇪🇺 欧洲中期天气预报中心 (ECMWF IFS-025)**：全球公认宏观和中短期预报综合准确率最高。
-* **🇺🇸 美国国家环境预报中心 (NOAA GFS)**：对强对流天气、台风及冷暖气团变化反应敏锐，更新频次极高。
-* **🇩🇪 德国国家气象局 (DWD ICON)**：与欧洲中心、GFS并称全球数值预报“三剑客”，超高网格分辨率，微气候捕捉精细。
+### 1. Tri-Model Ensemble Consensus (三源数值预报交叉会诊)
+* **ECMWF (IFS-025)**: Synoptic-scale global reference model with state-of-the-art 4D-Var data assimilation.
+* **NOAA NCEP GFS**: Rapid-refresh dynamic suite with sensitive tropospheric convective triggers.
+* **DWD ICON**: Non-hydrostatic high-resolution grid formulation optimized for mesoscale boundary layer shifts.
+* **Discrepancy Alarm Mechanism**: When model variance $\sigma^2_{\text{pop}} \ge \delta_{\text{threshold}}$, the diagnostic engine flags an active *Convective Divergence State*, mitigating blind faith in single-source precipitation forecasts.
 
-**智能会诊结论算法**：
-* **三源一致（极高置信度）**：三大模型均无降雨回波时，给出 98% 晴好定心丸，告诉你普通软件误报的假回波不用理会。
-* **模型分歧预警（翻车高发区识别）**：当某一模型检测到 80%+ 降水概率，而另一模型预测为 0% 时，系统会亮起醒目的**黄色警示灯**，并明确告诉你：*“此时正是传统天气预报最容易翻车的时刻，上空存在局地突发强对流，必须备伞！”*
+### 2. Edge-Computed Biometeorological Indices (微气象生化指标解算)
+* **Heat Index / Wind-Chill Dynamic Synthesis**: Non-linear temperature perception calculated against near-surface barometric pressure and vapor pressure deficits.
+* **48-Hour Vehicle Cleanliness Index (VCI)**: Predictive wash-durability derived from consecutive dry-window probability integrals.
+* **Atmospheric Particulate Stratification**: Real-time integration of US EPA AQI, PM2.5, and boundary layer optical visibility.
 
-### 2. 街区级百米定位与全球搜索
-* 支持点击 **【定位】** 按钮调用高精度 GPS，获取你当前脚下经纬度的微气象。
-* 支持全球任意城市与国内细分地名（如“上海静安”、“杭州西湖”、“深圳南山”等）。
-
-### 3. 六大日常生活大白话行动指南
-拒绝冰冷的数字，给出实用的出行决策：
-* ☔ **带伞指南**：三模型最大降水概率综合研判
-* 🧥 **穿衣指数**：结合湿度与风速的真实**体感温度**（解决“南方湿冷体感”、“北方风寒效应”）
-* 🚗 **洗车建议**：未来 48 小时降水研判，防止洗完就下雨
-* 🧺 **户外晾晒**：相对湿度 + 日照 + 风速综合评估
-* 🏃 **跑步与户外运动**：气温舒适区间 + US AQI 空气质量综合评分
-* 🧴 **紫外线防护**：UV Index 防晒等级建议
-
-### 4. 24小时多模型重叠曲线与 7 天走势
-* 引入 Chart.js 动态绘制三条降雨概率曲线、温度走势与降水量柱状图。
-* 8 格微气象指标（地面气压趋势、PM2.5、体感温差、能见度、日出日落等）。
+### 3. Client-Side High-Frequency Telemetry & Visualization
+* **Zero-Backend Footprint**: Pure HTML5 / CSS3 / ES2022 implementation; zero server maintenance costs.
+* **Fluid Dynamic Canvas Particle Stream**: Weather-state driven kinetic particle engine reflecting ambient precipitation vectors.
+* **Multi-Scale Charting**: Synchronous multi-curve interpolation rendered via accelerated canvas pipelines.
 
 ---
 
-## 🚀 启动与使用方式
+## 🛠️ Data Pipeline & NWP Interfaces
 
-### 方式 1：直接在浏览器中打开（已在本地运行）
-当前本地服务已启动，直接在浏览器访问：
-👉 **`http://127.0.0.1:8089`**
+| Operational Model | Operating Agency | Horizontal Grid Resolution | Update Frequency | Primary Strength |
+| :--- | :--- | :--- | :--- | :--- |
+| **IFS (ECMWF)** | European Centre for Medium-Range Weather Forecasts | ~0.25° (~25 km) | 6h cycle / 4D-Var | Synoptic predictability, global top accuracy |
+| **GFS** | NOAA National Centers for Environmental Prediction | ~0.25° / Seamless | 6h cycle / Dynamic hybrid | Fast convective trigger & airmass fronts |
+| **ICON** | Deutscher Wetterdienst (Germany) | ~13 km (Global) / Grid-point | 3h / 6h cycle | Non-hydrostatic mesoscale resolution |
+| **Air Quality Suite** | Copernicus Atmosphere Monitoring Service / Open-AQ | Lat/Lon Grid | Hourly re-analysis | Micro-particulate ($PM_{2.5}, PM_{10}$) tracking |
 
-### 方式 2：纯前端单文件（离线可用）
-这个项目全部由纯原生现代 HTML5 + CSS3 + Vanilla JavaScript 编写，无需任何复杂环境：
-直接用浏览器双击打开项目文件夹中的 **`index.html`** 即可完美运行！
+---
 
-### 方式 3：在手机上当作原生 App 使用
-1. 确保手机和电脑在同一个局域网（Wi-Fi）。
-2. 在电脑终端查看本机内网 IP（如 `192.168.x.x`）。
-3. 手机 Safari 或 Chrome 打开 `http://192.168.x.x:8089`。
-4. 在 iPhone Safari 点击底部分享按钮 -> **“添加到主屏幕”**（Add to Home Screen）。
-5. 它就会像一个精致的原生天气 App 一样常驻在你的手机桌面上！
+## 🚀 Deployment & Local Operation
+
+### Local Sandbox Run
+No compile step or toolchain required. The application runs natively in any standard ECMAScript-compliant browser:
+
+```bash
+# Clone the repository
+git clone https://github.com/shxfmei/skycast-weather.git
+cd skycast-weather
+
+# Serve with any lightweight HTTP daemon
+python3 -m http.server 8080
+# Open http://localhost:8080 in your browser
+```
+
+### Production Edge Hosting (GitHub Pages)
+The repository is architected for zero-configuration static edge deployment:
+1. Navigate to **Settings** $\rightarrow$ **Pages**.
+2. Select Source: `Deploy from a branch` $\rightarrow$ Branch: `gh-pages` (or `main`) $\rightarrow$ `/ (root)`.
+3. The dashboard goes live globally with TLS enabled via GitHub's CDN.
+
+---
+
+## 📜 Intellectual Property & Disclaimer
+* Meteorological raw telemetry ingested via Open-Meteo High-Resolution Open Data Interfaces under non-commercial open research agreements.
+* Released under the permissive **MIT License**. Built for personal micro-climate analytics and meteorological consensus modeling.

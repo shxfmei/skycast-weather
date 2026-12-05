@@ -51,6 +51,7 @@ const dom = {
   searchDropdown: document.getElementById("searchDropdown"),
   loadingOverlay: document.getElementById("loadingOverlay"),
   loadingText: document.getElementById("loadingText"),
+  brandWeatherIcon: document.getElementById("brandWeatherIcon"),
   locationName: document.getElementById("locationName"),
   coordsTag: document.getElementById("coordsTag"),
   updateTime: document.getElementById("updateTime"),
@@ -107,6 +108,8 @@ const dom = {
   boxAqiDesc: document.getElementById("boxAqiDesc"),
   boxPm25: document.getElementById("boxPm25"),
   boxPm25Sub: document.getElementById("boxPm25Sub"),
+  boxUvIndex: document.getElementById("boxUvIndex"),
+  boxUvDesc: document.getElementById("boxUvDesc"),
   boxPressure: document.getElementById("boxPressure"),
   boxPressureDesc: document.getElementById("boxPressureDesc"),
   boxVisibility: document.getElementById("boxVisibility"),
@@ -332,6 +335,9 @@ function updateUI() {
   state.currentWeatherKind = parsedWeather.kind;
 
   // 1. 焦点大卡
+  if (dom.brandWeatherIcon) {
+    dom.brandWeatherIcon.textContent = parsedWeather.icon;
+  }
   dom.locationName.textContent = state.currentCity;
   dom.coordsTag.textContent = `${w.latitude.toFixed(2)}°N, ${w.longitude.toFixed(2)}°E`;
   const now = new Date();
@@ -387,6 +393,24 @@ function updateUI() {
   if (cur.relative_humidity_2m < 30) dom.humidityComfort.textContent = "空气干燥 (注意补水)";
   else if (cur.relative_humidity_2m > 75) dom.humidityComfort.textContent = "空气潮湿 (体感发闷)";
   else dom.humidityComfort.textContent = "温润舒适";
+
+  // 紫外线指数
+  const curUv = (cur.uv_index !== undefined && cur.uv_index !== null) ? cur.uv_index : 0;
+  const uvMaxArr = daily.uv_index_max_ecmwf_ifs025 || daily.uv_index_max_gfs_seamless || daily.uv_index_max || [];
+  const maxUv = (uvMaxArr[0] !== undefined && uvMaxArr[0] !== null) ? Math.round(uvMaxArr[0]) : Math.round(curUv);
+  
+  dom.boxUvIndex.textContent = curUv > 0 ? `${curUv.toFixed(1)}` : "0 (夜间)";
+  if (maxUv >= 8) {
+    dom.boxUvDesc.textContent = `甚强辐射 (今日峰值 ${maxUv})`;
+  } else if (maxUv >= 6) {
+    dom.boxUvDesc.textContent = `强紫外线 (今日峰值 ${maxUv})`;
+  } else if (maxUv >= 3) {
+    dom.boxUvDesc.textContent = `中等强度 (今日峰值 ${maxUv})`;
+  } else if (maxUv > 0) {
+    dom.boxUvDesc.textContent = `弱辐射 (今日峰值 ${maxUv})`;
+  } else {
+    dom.boxUvDesc.textContent = "无紫外线辐射，安全舒适";
+  }
 
   // 气压
   dom.currentPressure.textContent = `${Math.round(cur.surface_pressure)} hPa`;

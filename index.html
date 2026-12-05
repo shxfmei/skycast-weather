@@ -25,7 +25,10 @@
     <!-- 顶栏：品牌与搜索定位 -->
     <header class="top-nav">
       <div class="brand">
-        <h1 class="brand-title">天气预报</h1>
+        <h1 class="brand-title">
+          <span class="brand-weather-icon" id="brandWeatherIcon">🌤️</span>
+          <span>天气预报</span>
+        </h1>
       </div>
 
       <div class="search-section">
@@ -176,6 +179,11 @@
             <div class="metric-label">PM2.5 细颗粒物</div>
             <div class="metric-value" id="boxPm25">-- μg/m³</div>
             <div class="metric-sub" id="boxPm25Sub">微克每立方米</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">紫外线指数 (UV)</div>
+            <div class="metric-value" id="boxUvIndex">--</div>
+            <div class="metric-sub" id="boxUvDesc">紫外线强度</div>
           </div>
           <div class="metric-box">
             <div class="metric-label">地面气压 (QNH)</div>

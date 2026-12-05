@@ -2,11 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no, email=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>SkyCast Pro 天工微气象 - 多源交叉会诊精准天气预报</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,7 +27,7 @@
       <div class="brand">
         <div class="brand-badge">
           <span class="pulse-dot"></span>
-          <span>MULTI-MODEL AI</span>
+          <span>MULTI-MODEL NWP</span>
         </div>
         <h1 class="brand-title">SkyCast <span>Pro</span></h1>
         <p class="brand-subtitle">多源交叉会诊 · 街区级精准微气象</p>
@@ -36,7 +39,7 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" id="citySearch" placeholder="搜索全球城市或国内地名 (如：上海静安、杭州西湖、深圳南山...)" autocomplete="off">
+          <input type="text" id="citySearch" placeholder="搜索国内地名或全球城市 (如：上海静安、杭州西湖...)" autocomplete="off">
           <button id="geoBtn" title="定位当前位置" class="icon-btn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 2v3M12 19v3M2 12h3M19 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
@@ -48,7 +51,7 @@
 
         <!-- 常用快捷城市标签 -->
         <div class="quick-chips">
-          <span class="chip-label">热门：</span>
+          <span class="chip-label">快捷：</span>
           <button class="chip" data-city="北京" data-lat="39.9075" data-lon="116.3972">北京</button>
           <button class="chip" data-city="上海" data-lat="31.2304" data-lon="121.4737">上海</button>
           <button class="chip" data-city="广州" data-lat="23.1291" data-lon="113.2644">广州</button>
@@ -94,11 +97,9 @@
               <span class="weather-desc" id="weatherDesc">获取中</span>
             </div>
             <div class="temp-range">
-              <span>最高 <strong id="tempMax">--°</strong></span>
-              <span class="divider">•</span>
-              <span>最低 <strong id="tempMin">--°</strong></span>
-              <span class="divider">•</span>
-              <span>体感 <strong id="apparentTemp">--°</strong></span>
+              <span class="range-pill">最高 <strong id="tempMax">--°</strong></span>
+              <span class="range-pill">最低 <strong id="tempMin">--°</strong></span>
+              <span class="range-pill highlight">体感 <strong id="apparentTemp">--°</strong></span>
             </div>
           </div>
 
@@ -110,12 +111,12 @@
               <div class="glance-bar"><div class="glance-fill" id="precipProbBar" style="width: 0%"></div></div>
             </div>
             <div class="glance-item">
-              <div class="glance-label">空气质量</div>
+              <div class="glance-label">空气质量 (AQI)</div>
               <div class="glance-val" id="aqiSummary">--</div>
               <div class="glance-tag aqi-good" id="aqiTag">优</div>
             </div>
             <div class="glance-item">
-              <div class="glance-label">实时相对湿度</div>
+              <div class="glance-label">空气相对湿度</div>
               <div class="glance-val" id="currentHumidity">--%</div>
               <div class="glance-sub" id="humidityComfort">适宜</div>
             </div>
@@ -128,14 +129,98 @@
         </div>
       </section>
 
-      <!-- 2. 杀手级功能：多模型交叉会诊看板 (Solving the Inaccuracy) -->
+      <!-- 2. 图表可视化区：多模型逐小时概率曲线 -->
+      <section class="section-card chart-card">
+        <div class="chart-header">
+          <div class="chart-header-text">
+            <h3 class="chart-title">未来 24 小时微气象变化曲线</h3>
+            <p class="chart-subtitle">切换查看多模型降雨概率重叠度，识别突然变天的时间窗口</p>
+          </div>
+          <div class="chart-tabs">
+            <button class="tab-btn active" data-chart="precip">降雨概率</button>
+            <button class="tab-btn" data-chart="temp">温度走势</button>
+            <button class="tab-btn" data-chart="rainSum">降水量</button>
+          </div>
+        </div>
+        <div class="canvas-wrapper">
+          <canvas id="weatherChart"></canvas>
+        </div>
+      </section>
+
+      <!-- 3. 逐小时滚动天气滑块 -->
+      <section class="section-card hourly-card">
+        <div class="section-subhead">
+          <span>逐小时预报明细</span>
+          <span class="hint-text">👈 左右横向滑动查看 👉</span>
+        </div>
+        <div class="hourly-scroll-container" id="hourlyTimeline">
+          <!-- 由 JS 动态渲染 24 小时数据 -->
+        </div>
+      </section>
+
+      <!-- 4. 核心气象指标 8 格仪表盘 -->
+      <section class="section-card metrics-card">
+        <h3 class="section-title mb-16">微气象精细指标监测</h3>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">体感温差</div>
+            <div class="metric-value" id="boxApparentDiff">--°C</div>
+            <div class="metric-sub" id="boxApparentSub">湿度与风力修正</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">风向与风速</div>
+            <div class="metric-value" id="boxWind">-- km/h</div>
+            <div class="metric-sub" id="boxWindDir">--风向</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">空气质量 (US AQI)</div>
+            <div class="metric-value" id="boxAqiVal">--</div>
+            <div class="metric-sub" id="boxAqiDesc">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">PM2.5 细颗粒物</div>
+            <div class="metric-value" id="boxPm25">-- μg/m³</div>
+            <div class="metric-sub" id="boxPm25Sub">微克每立方米</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">地面气压 (QNH)</div>
+            <div class="metric-value" id="boxPressure">-- hPa</div>
+            <div class="metric-sub" id="boxPressureDesc">标准大气压参考</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">能见度</div>
+            <div class="metric-value" id="boxVisibility">-- km</div>
+            <div class="metric-sub" id="boxVisibilitySub">视线清晰</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">日出时间</div>
+            <div class="metric-value" id="boxSunrise">--:--</div>
+            <div class="metric-sub">晨曦始发</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">日落时间</div>
+            <div class="metric-value" id="boxSunset">--:--</div>
+            <div class="metric-sub">夜幕降临</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 未来 7 天趋势对比 -->
+      <section class="section-card daily-card">
+        <h3 class="section-title mb-16">未来 7 天微气候趋势</h3>
+        <div class="daily-list" id="dailyList">
+          <!-- JS 动态渲染 7 天列表 -->
+        </div>
+      </section>
+
+      <!-- 6. 核心功能：多模型交叉会诊看板 (倒数第二) -->
       <section class="section-card consultation-card">
         <div class="section-header">
           <div class="title-with-icon">
             <div class="icon-circle pulse">⚖️</div>
             <div>
               <h2 class="section-title">气象模型三方交叉会诊 (Consensus Analysis)</h2>
-              <p class="section-desc">为什么传统天气会误报？因为单一模型必有盲区。我们同步比对三大顶级机构：</p>
+              <p class="section-desc">解决天气预报不准痛点：同步交叉比对三大全球顶级数值模型：</p>
             </div>
           </div>
           <div class="consensus-status" id="consensusStatusBadge">
@@ -152,7 +237,7 @@
                 <span class="flag-icon">🇪🇺</span>
                 <div>
                   <div class="model-name">ECMWF IFS-025</div>
-                  <div class="model-desc">欧洲中期天气预报中心（全球公认最准）</div>
+                  <div class="model-desc">欧洲中期天气预报中心（全球基准第一）</div>
                 </div>
               </div>
               <span class="badge badge-primary">全球基准</span>
@@ -206,7 +291,7 @@
                 <span class="flag-icon">🇩🇪</span>
                 <div>
                   <div class="model-name">DWD ICON</div>
-                  <div class="model-desc">德国气象局高精度网格（全球精细数值三剑客）</div>
+                  <div class="model-desc">德国气象局高精度网格（全球精细三剑客）</div>
                 </div>
               </div>
               <span class="badge badge-info">超高网格</span>
@@ -237,38 +322,12 @@
         </div>
       </section>
 
-      <!-- 3. 图表可视化区：多模型逐小时概率曲线 -->
-      <section class="section-card chart-card">
-        <div class="chart-header">
-          <div>
-            <h3 class="chart-title">未来 24 小时微气象变化曲线</h3>
-            <p class="chart-subtitle">切换查看多模型降雨概率重叠度，识别突然变天的时间窗口</p>
-          </div>
-          <div class="chart-tabs">
-            <button class="tab-btn active" data-chart="precip">降雨概率对比</button>
-            <button class="tab-btn" data-chart="temp">温度走势 (°C)</button>
-            <button class="tab-btn" data-chart="rainSum">预测降水量 (mm)</button>
-          </div>
-        </div>
-        <div class="canvas-wrapper">
-          <canvas id="weatherChart"></canvas>
-        </div>
-      </section>
-
-      <!-- 4. 逐小时滚动天气滑块 -->
-      <section class="section-card hourly-card">
-        <div class="section-subhead">
-          <span>逐小时预报明细</span>
-          <span class="hint-text">左右滑动查看</span>
-        </div>
-        <div class="hourly-scroll-container" id="hourlyTimeline">
-          <!-- 由 JS 动态渲染 24 小时数据 -->
-        </div>
-      </section>
-
-      <!-- 5. 六大生活场景大白话决策矩阵 (结合多模型结果) -->
+      <!-- 7. 六大生活场景大白话决策矩阵 (倒数第一) -->
       <section class="section-card lifestyle-card">
-        <h3 class="section-title mb-16">日常生活行动指南 (依据微气候真实建议)</h3>
+        <div class="section-header-simple">
+          <h3 class="section-title">日常生活行动指南 (依据微气候真实建议)</h3>
+          <p class="section-desc">结合温湿度、降水几率、体感与空气质量大白话推荐：</p>
+        </div>
         <div class="lifestyle-grid">
           <!-- 1. 带伞 -->
           <div class="life-card" id="cardUmbrella">
@@ -329,61 +388,6 @@
             <div class="life-title">紫外线指数</div>
             <div class="life-detail" id="descUv">紫外线指数弱，涂抹基础保湿霜或低倍防晒即可。</div>
           </div>
-        </div>
-      </section>
-
-      <!-- 6. 核心气象指标 8 格仪表盘 -->
-      <section class="section-card metrics-card">
-        <h3 class="section-title mb-16">微气象精细指标监测</h3>
-        <div class="metrics-grid">
-          <div class="metric-box">
-            <div class="metric-label">体感温差</div>
-            <div class="metric-value" id="boxApparentDiff">--°C</div>
-            <div class="metric-sub" id="boxApparentSub">湿度与风力修正</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">风向与风速</div>
-            <div class="metric-value" id="boxWind">-- km/h</div>
-            <div class="metric-sub" id="boxWindDir">--风向</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">空气质量 (US AQI)</div>
-            <div class="metric-value" id="boxAqiVal">--</div>
-            <div class="metric-sub" id="boxAqiDesc">--</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">PM2.5 细颗粒物</div>
-            <div class="metric-value" id="boxPm25">-- μg/m³</div>
-            <div class="metric-sub" id="boxPm25Sub">微克每立方米</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">地面气压 (QNH)</div>
-            <div class="metric-value" id="boxPressure">-- hPa</div>
-            <div class="metric-sub" id="boxPressureDesc">标准大气压参考</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">能见度</div>
-            <div class="metric-value" id="boxVisibility">-- km</div>
-            <div class="metric-sub" id="boxVisibilitySub">视线清晰</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">日出时间</div>
-            <div class="metric-value" id="boxSunrise">--:--</div>
-            <div class="metric-sub">晨曦始发</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">日落时间</div>
-            <div class="metric-value" id="boxSunset">--:--</div>
-            <div class="metric-sub">夜幕降临</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 7. 未来 7 天趋势对比 -->
-      <section class="section-card daily-card">
-        <h3 class="section-title mb-16">未来 7 天微气候趋势</h3>
-        <div class="daily-list" id="dailyList">
-          <!-- JS 动态渲染 7 天列表 -->
         </div>
       </section>
 

@@ -871,20 +871,24 @@ function renderDailyList(w) {
 
     return `
       <div class="daily-row">
-        <span class="day-name">${dayName}</span>
-        <div class="day-weather">
-          <span class="day-icon">${weather.icon}</span>
-          <span>${weather.label}</span>
-          ${pop > 20 ? `<span class="day-pop-tag">${pop}%</span>` : ''}
-        </div>
-        <div class="day-temp-bar-wrapper">
-          <div class="temp-bar-bg">
-            <div class="temp-bar-fill" style="left: ${leftPercent}%; width: ${widthPercent}%;"></div>
+        <div class="daily-left">
+          <span class="day-name">${dayName}</span>
+          <div class="day-weather">
+            <span class="day-icon">${weather.icon}</span>
+            <span>${weather.label}</span>
+            ${pop > 20 ? `<span class="day-pop-tag">${pop}%</span>` : ''}
           </div>
         </div>
-        <div class="day-temp-range">
-          <span class="day-temp-min">${min}°</span>
-          <span class="day-temp-max">${max}°</span>
+        <div class="daily-right">
+          <div class="day-temp-bar-wrapper">
+            <div class="temp-bar-bg">
+              <div class="temp-bar-fill" style="left: ${leftPercent}%; width: ${widthPercent}%;"></div>
+            </div>
+          </div>
+          <div class="day-temp-range">
+            <span class="day-temp-min">${min}°</span>
+            <span class="day-temp-max">${max}°</span>
+          </div>
         </div>
       </div>
     `;

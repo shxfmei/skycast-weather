@@ -156,10 +156,28 @@
         </div>
       </section>
 
-      <!-- 4. 核心气象指标 8 格仪表盘 -->
+      <!-- 4. 核心气象指标仪表盘 -->
       <section class="section-card metrics-card">
         <h3 class="section-title mb-16">微气象精细指标监测</h3>
         <div class="metrics-grid">
+          <!-- 第一排：能见度、日出时间、日落时间 -->
+          <div class="metric-box">
+            <div class="metric-label">能见度</div>
+            <div class="metric-value" id="boxVisibility">-- km</div>
+            <div class="metric-sub" id="boxVisibilitySub">视线清晰</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">日出时间</div>
+            <div class="metric-value" id="boxSunrise">--:--</div>
+            <div class="metric-sub">晨曦始发</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">日落时间</div>
+            <div class="metric-value" id="boxSunset">--:--</div>
+            <div class="metric-sub">夜幕降临</div>
+          </div>
+
+          <!-- 第二排：体感温差、风向与风速、空气质量 -->
           <div class="metric-box">
             <div class="metric-label">体感温差</div>
             <div class="metric-value" id="boxApparentDiff">--°C</div>
@@ -175,6 +193,8 @@
             <div class="metric-value" id="boxAqiVal">--</div>
             <div class="metric-sub" id="boxAqiDesc">--</div>
           </div>
+
+          <!-- 第三排：PM2.5、紫外线指数、地面气压 -->
           <div class="metric-box">
             <div class="metric-label">PM2.5 细颗粒物</div>
             <div class="metric-value" id="boxPm25">-- μg/m³</div>
@@ -189,25 +209,6 @@
             <div class="metric-label">地面气压 (QNH)</div>
             <div class="metric-value" id="boxPressure">-- hPa</div>
             <div class="metric-sub" id="boxPressureDesc">标准大气压参考</div>
-          </div>
-        </div>
-
-        <!-- 放低一行的辅助/日照环境指标 -->
-        <div class="metrics-sub-grid">
-          <div class="metric-box">
-            <div class="metric-label">能见度</div>
-            <div class="metric-value" id="boxVisibility">-- km</div>
-            <div class="metric-sub" id="boxVisibilitySub">视线清晰</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">日出时间</div>
-            <div class="metric-value" id="boxSunrise">--:--</div>
-            <div class="metric-sub">晨曦始发</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">日落时间</div>
-            <div class="metric-value" id="boxSunset">--:--</div>
-            <div class="metric-sub">夜幕降临</div>
           </div>
         </div>
       </section>

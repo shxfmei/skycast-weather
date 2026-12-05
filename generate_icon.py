@@ -1,14 +1,13 @@
 import math
 from PIL import Image, ImageDraw
 
-def create_blue_sky_breeze_icon(size=512):
-    # 使用 4 倍超采样渲染极致顺滑的矢量级几何曲线
+def create_cotton_cloud_weather_icon(size=512):
+    # 使用 4 倍超采样渲染极致顺滑的立体棉花糖质感
     scale = 4
     W = size * scale
     H = size * scale
 
-    # 1. 底板：明媚纯澈的「晴空蓝天渐变」 (Azure / Sky Blue)
-    # 顶部是清透湛蓝 #0284c7 (2, 132, 199)，底部是明媚晴空天青 #38bdf8 (56, 189, 248)
+    # 1. 底板：晴朗透彻的明媚蓝天渐变 (Vivid Pure Blue Sky)
     corner_radius = int(W * 0.225)
     
     base = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -16,10 +15,10 @@ def create_blue_sky_breeze_icon(size=512):
 
     for y in range(H):
         t = y / H
-        # 从纯净天蓝 (14, 138, 222) 渐变到 明澈晴蓝 (56, 189, 248)
-        r = int(14 * (1 - t) + 56 * t)
+        # 纯净天蓝 (16, 136, 228) -> 明媚晴蓝 (56, 189, 248)
+        r = int(16 * (1 - t) + 56 * t)
         g = int(136 * (1 - t) + 189 * t)
-        b = int(224 * (1 - t) + 248 * t)
+        b = int(228 * (1 - t) + 248 * t)
         base_draw.line([(0, y), (W, y)], fill=(r, g, b, 255))
 
     mask = Image.new("L", (W, H), 0)
@@ -27,17 +26,17 @@ def create_blue_sky_breeze_icon(size=512):
     mask_draw.rounded_rectangle([0, 0, W, H], radius=corner_radius, fill=255)
     base.putalpha(mask)
 
-    # 2. 扁平暖金太阳 (几何圆形 + 纯色光芒)
+    # 2. 温暖灿烂的纯金太阳 (Golden Sun)
     sun_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sun_draw = ImageDraw.Draw(sun_layer)
 
-    sun_cx, sun_cy = int(W * 0.64), int(H * 0.38)
-    sun_r = int(W * 0.165)
-    sun_color = (255, 184, 0, 255) # 纯正金黄太阳 #ffb800
+    sun_cx, sun_cy = int(W * 0.65), int(H * 0.38)
+    sun_r = int(W * 0.17)
+    sun_color = (255, 186, 8, 255)
 
     sun_draw.ellipse([sun_cx - sun_r, sun_cy - sun_r, sun_cx + sun_r, sun_cy + sun_r], fill=sun_color)
 
-    # 太阳放射光芒 (向外延展的圆角几何光条)
+    # 规整现代几何光芒
     ray_length = int(W * 0.046)
     ray_dist = sun_r + int(W * 0.038)
     ray_width = int(W * 0.024)
@@ -53,67 +52,69 @@ def create_blue_sky_breeze_icon(size=512):
         sun_draw.ellipse([x1 - ray_width/2, y1 - ray_width/2, x1 + ray_width/2, y1 + ray_width/2], fill=sun_color)
         sun_draw.ellipse([x2 - ray_width/2, y2 - ray_width/2, x2 + ray_width/2, y2 + ray_width/2], fill=sun_color)
 
-    # 3. 几何云朵参数
-    c1_cx, c1_cy, c1_r = int(W * 0.34), int(H * 0.58), int(W * 0.115)
-    c2_cx, c2_cy, c2_r = int(W * 0.50), int(H * 0.46), int(W * 0.16)
-    c3_cx, c3_cy, c3_r = int(W * 0.68), int(H * 0.55), int(W * 0.125)
-    b_left = c1_cx - c1_r
-    b_right = c3_cx + c3_r
-    b_bottom = c1_cy + c1_r
-    b_top = c1_cy - int(c1_r * 0.4)
+    # 3. 蓬松真实的棉花糖云朵结构 (Puffy Cotton Cloud)
+    # 多个大小错落、层层堆叠的圆形泡泡
+    cloud_puffs = [
+        (int(W * 0.28), int(H * 0.60), int(W * 0.11)),
+        (int(W * 0.38), int(H * 0.52), int(W * 0.14)),
+        (int(W * 0.50), int(H * 0.44), int(W * 0.17)),
+        (int(W * 0.64), int(H * 0.49), int(W * 0.15)),
+        (int(W * 0.73), int(H * 0.59), int(W * 0.115)),
+        (int(W * 0.50), int(H * 0.62), int(W * 0.135)),
+    ]
 
-    # 负空间隔离带 (在蓝天底色上使用蓝天色作为太阳与白云的隔离，纯净高级)
+    # 蓝天晴空隔离带
     gap_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gap_draw = ImageDraw.Draw(gap_layer)
     gap_w = int(W * 0.022)
-    # 蓝天背景色隔离带
-    gap_color = (24, 150, 230, 255)
+    gap_color = (20, 145, 230, 255)
 
-    gap_draw.ellipse([c1_cx - c1_r - gap_w, c1_cy - c1_r - gap_w, c1_cx + c1_r + gap_w, c1_cy + c1_r + gap_w], fill=gap_color)
-    gap_draw.ellipse([c2_cx - c2_r - gap_w, c2_cy - c2_r - gap_w, c2_cx + c2_r + gap_w, c2_cy + c2_r + gap_w], fill=gap_color)
-    gap_draw.ellipse([c3_cx - c3_r - gap_w, c3_cy - c3_r - gap_w, c3_cx + c3_r + gap_w, c3_cy + c3_r + gap_w], fill=gap_color)
-    gap_draw.rounded_rectangle([b_left - gap_w, b_top - gap_w, b_right + gap_w, b_bottom + gap_w], radius=c1_r + gap_w, fill=gap_color)
+    for cx, cy, r in cloud_puffs:
+        gap_draw.ellipse([cx - r - gap_w, cy - r - gap_w, cx + r + gap_w, cy + r + gap_w], fill=gap_color)
+    b_left = cloud_puffs[0][0] - cloud_puffs[0][2]
+    b_right = cloud_puffs[4][0] + cloud_puffs[4][2]
+    b_top = int(H * 0.54)
+    b_bottom = int(H * 0.68)
+    gap_draw.rounded_rectangle([b_left - gap_w, b_top - gap_w, b_right + gap_w, b_bottom + gap_w], radius=int(W*0.08), fill=gap_color)
 
-    # 纯白云朵 (在蓝天下白得透亮纯粹)
+    # 4. 100% 洁白无暇、绝无任何黑灰阴影的纯白立体棉花云
     cloud_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     cloud_draw = ImageDraw.Draw(cloud_layer)
-    cloud_color = (255, 255, 255, 255)
+    pure_white = (255, 255, 255, 255)
 
-    cloud_draw.ellipse([c1_cx - c1_r, c1_cy - c1_r, c1_cx + c1_r, c1_cy + c1_r], fill=cloud_color)
-    cloud_draw.ellipse([c2_cx - c2_r, c2_cy - c2_r, c2_cx + c2_r, c2_cy + c2_r], fill=cloud_color)
-    cloud_draw.ellipse([c3_cx - c3_r, c3_cy - c3_r, c3_cx + c3_r, c3_cy + c3_r], fill=cloud_color)
-    cloud_draw.rounded_rectangle([b_left, b_top, b_right, b_bottom], radius=c1_r, fill=cloud_color)
+    for cx, cy, r in cloud_puffs:
+        cloud_draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=pure_white)
+    cloud_draw.rounded_rectangle([b_left, b_top, b_right, b_bottom], radius=int(W*0.08), fill=pure_white)
 
-    # 4. 蓝天下的「微风轨迹」元素 (在蓝天上采用纯白与柔白半透流线，就像被微风吹拂的轻纱气流)
+    # 5. 纯白极简微风轨迹 (利落流畅)
     wind_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     wind_draw = ImageDraw.Draw(wind_layer)
 
     line_w = int(W * 0.024)
-    # 纯白微风线与柔白微风线
     wind_white_1 = (255, 255, 255, 255)
     wind_white_2 = (255, 255, 255, 210)
     wind_white_3 = (255, 255, 255, 170)
 
-    # 主风线 1 (上方，长风贯通，右端微扬)
+    # 主风线
     y1 = int(H * 0.74)
     x1_start, x1_end = int(W * 0.22), int(W * 0.75)
     wind_draw.rounded_rectangle([x1_start, y1 - line_w//2, x1_end, y1 + line_w//2], radius=line_w//2, fill=wind_white_1)
     wind_draw.line([(x1_end, y1), (x1_end + int(W*0.04), y1 - int(W*0.035))], fill=wind_white_1, width=line_w)
     wind_draw.ellipse([x1_end + int(W*0.04) - line_w/2, y1 - int(W*0.035) - line_w/2, x1_end + int(W*0.04) + line_w/2, y1 - int(W*0.035) + line_w/2], fill=wind_white_1)
 
-    # 次风线 2 (下方，短而错落)
+    # 次风线
     y2 = int(H * 0.82)
     x2_start, x2_end = int(W * 0.32), int(W * 0.68)
     wind_draw.rounded_rectangle([x2_start, y2 - line_w//2, x2_end, y2 + line_w//2], radius=line_w//2, fill=wind_white_2)
     wind_draw.line([(x2_end, y2), (x2_end + int(W*0.03), y2 - int(W*0.025))], fill=wind_white_2, width=line_w)
     wind_draw.ellipse([x2_end + int(W*0.03) - line_w/2, y2 - int(W*0.025) - line_w/2, x2_end + int(W*0.03) + line_w/2, y2 - int(W*0.025) + line_w/2], fill=wind_white_2)
 
-    # 点缀风线 3 (左侧小气流)
+    # 点缀风线
     y3 = int(H * 0.78)
     x3_start, x3_end = int(W * 0.16), int(W * 0.26)
     wind_draw.rounded_rectangle([x3_start, y3 - line_w//2, x3_end, y3 + line_w//2], radius=line_w//2, fill=wind_white_3)
 
-    # 5. 全层合成 (蓝天底板 -> 暖金太阳 -> 晴空隔离带 -> 纯白云朵 -> 纯白灵动微风轨迹)
+    # 6. 全层纯粹合成
     canvas = Image.alpha_composite(base, sun_layer)
     canvas = Image.alpha_composite(canvas, gap_layer)
     canvas = Image.alpha_composite(canvas, cloud_layer)
@@ -126,16 +127,16 @@ if __name__ == "__main__":
     import os
     target_dir = "/Users/shavon/Documents/Default Project/smart-weather-app"
     
-    icon_180 = create_blue_sky_breeze_icon(180)
+    icon_180 = create_cotton_cloud_weather_icon(180)
     icon_180.save(os.path.join(target_dir, "apple-touch-icon.png"), "PNG")
     
-    icon_192 = create_blue_sky_breeze_icon(192)
+    icon_192 = create_cotton_cloud_weather_icon(192)
     icon_192.save(os.path.join(target_dir, "icon-192.png"), "PNG")
 
-    icon_512 = create_blue_sky_breeze_icon(512)
+    icon_512 = create_cotton_cloud_weather_icon(512)
     icon_512.save(os.path.join(target_dir, "icon-512.png"), "PNG")
 
-    icon_64 = create_blue_sky_breeze_icon(64)
+    icon_64 = create_cotton_cloud_weather_icon(64)
     icon_64.save(os.path.join(target_dir, "favicon.png"), "PNG")
 
-    print("Blue Sky & White Clouds Breeze Icons generated successfully!")
+    print("Pure crisp white cotton cloud icons generated successfully!")

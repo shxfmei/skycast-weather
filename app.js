@@ -76,9 +76,9 @@ const dom = {
   gfsPrecipProb: document.getElementById("gfsPrecipProb"),
   gfsTemp: document.getElementById("gfsTemp"),
   gfsOpinion: document.getElementById("gfsOpinion"),
-  jmaPrecipProb: document.getElementById("jmaPrecipProb"),
-  jmaTemp: document.getElementById("jmaTemp"),
-  jmaOpinion: document.getElementById("jmaOpinion"),
+  iconPrecipProb: document.getElementById("iconPrecipProb"),
+  iconTemp: document.getElementById("iconTemp"),
+  iconOpinion: document.getElementById("iconOpinion"),
   conclusionText: document.getElementById("conclusionText"),
   hourlyTimeline: document.getElementById("hourlyTimeline"),
   dailyList: document.getElementById("dailyList"),
@@ -265,12 +265,12 @@ async function fetchWeather(lat, lon, cityName) {
   showLoading(`正在向欧洲中心 ECMWF、美国 NOAA、日本气象厅调取 ${cityName} 气象会诊数据...`);
 
   try {
-    // 1. 天气多模型并发调用 (ECMWF + GFS + JMA + BestMatch)
+    // 1. 天气多模型并发调用 (ECMWF + GFS + ICON)
     const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,uv_index`
       + `&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,visibility`
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max`
-      + `&models=ecmwf_ifs025,gfs_seamless,jma_seamless`
+      + `&models=ecmwf_ifs025,gfs_seamless,icon_seamless`
       + `&timezone=auto&forecast_days=7`;
 
     // 2. 空气质量并发调用 (US AQI, PM2.5, PM10)
@@ -461,21 +461,21 @@ function runModelConsultation(w, startIdx) {
   // 获取三大模型未来24小时的降水概率序列
   const ecmwfPopArr = (h.precipitation_probability_ecmwf_ifs025 || []).slice(startIdx, startIdx + next24);
   const gfsPopArr = (h.precipitation_probability_gfs_seamless || []).slice(startIdx, startIdx + next24);
-  const jmaPopArr = (h.precipitation_probability_jma_seamless || h.precipitation_probability || []).slice(startIdx, startIdx + next24);
+  const iconPopArr = (h.precipitation_probability_icon_seamless || h.precipitation_probability || []).slice(startIdx, startIdx + next24);
 
   // 获取三大模型温度
   const ecmwfTempArr = (h.temperature_2m_ecmwf_ifs025 || []).slice(startIdx, startIdx + next24);
   const gfsTempArr = (h.temperature_2m_gfs_seamless || []).slice(startIdx, startIdx + next24);
-  const jmaTempArr = (h.temperature_2m_jma_seamless || h.temperature_2m || []).slice(startIdx, startIdx + next24);
+  const iconTempArr = (h.temperature_2m_icon_seamless || h.temperature_2m || []).slice(startIdx, startIdx + next24);
 
   // 核心计算指标
   const ecmwfMaxPop = ecmwfPopArr.length ? Math.max(...ecmwfPopArr) : 0;
   const gfsMaxPop = gfsPopArr.length ? Math.max(...gfsPopArr) : 0;
-  const jmaMaxPop = jmaPopArr.length ? Math.max(...jmaPopArr) : 0;
+  const iconMaxPop = iconPopArr.length ? Math.max(...iconPopArr) : 0;
 
   const curEcmwfTemp = ecmwfTempArr[0] !== undefined ? Math.round(ecmwfTempArr[0]) : Math.round(w.current.temperature_2m);
   const curGfsTemp = gfsTempArr[0] !== undefined ? Math.round(gfsTempArr[0]) : Math.round(w.current.temperature_2m);
-  const curJmaTemp = jmaTempArr[0] !== undefined ? Math.round(jmaTempArr[0]) : Math.round(w.current.temperature_2m);
+  const curIconTemp = iconTempArr[0] !== undefined ? Math.round(iconTempArr[0]) : Math.round(w.current.temperature_2m);
 
   // 填入模型卡片
   dom.ecmwfPrecipProb.textContent = `${ecmwfMaxPop}%`;
@@ -486,13 +486,13 @@ function runModelConsultation(w, startIdx) {
   dom.gfsTemp.textContent = `${curGfsTemp}°C`;
   dom.gfsOpinion.textContent = getModelStance("GFS", gfsMaxPop);
 
-  dom.jmaPrecipProb.textContent = `${jmaMaxPop}%`;
-  dom.jmaTemp.textContent = `${curJmaTemp}°C`;
-  dom.jmaOpinion.textContent = getModelStance("JMA", jmaMaxPop);
+  dom.iconPrecipProb.textContent = `${iconMaxPop}%`;
+  dom.iconTemp.textContent = `${curIconTemp}°C`;
+  dom.iconOpinion.textContent = getModelStance("ICON", iconMaxPop);
 
   // 综合会诊裁决与避坑研判 (Consensus Algorithm)
-  const maxPopAcrossAll = Math.max(ecmwfMaxPop, gfsMaxPop, jmaMaxPop);
-  const minPopAcrossAll = Math.min(ecmwfMaxPop, gfsMaxPop, jmaMaxPop);
+  const maxPopAcrossAll = Math.max(ecmwfMaxPop, gfsMaxPop, iconMaxPop);
+  const minPopAcrossAll = Math.min(ecmwfMaxPop, gfsMaxPop, iconMaxPop);
   const popSpread = maxPopAcrossAll - minPopAcrossAll; // 分歧幅度
 
   let statusBadgeClass = "consensus-status";
@@ -503,13 +503,18 @@ function runModelConsultation(w, startIdx) {
   if (maxPopAcrossAll < 25) {
     // 场景 1：三大模型全部判定不会下雨 -> 极高置信度好天气
     statusBadgeText = "三源极高一致：晴朗无雨 (置信度 98%)";
-    expertAdvice = `欧洲中心 (ECMWF)、美国 NOAA (GFS) 以及区域细网格模型均未检测到有效降雨回波，24 小时最大降水几率仅 ${maxPopAcrossAll}%。可以 100% 放心轻装出门，普通天气软件若报有雨多为假回波干扰。`;
+    expertAdvice = `欧洲中心 (ECMWF)、美国 NOAA (GFS) 以及德国气象局 (ICON) 均未检测到有效降雨回波，24 小时最大降水几率仅 ${maxPopAcrossAll}%。可以 100% 放心轻装出门，普通天气软件若报有雨多为假回波干扰。`;
   } else if (popSpread >= 35) {
     // 场景 2：模型发生严重分歧 (传统天气预报翻车的重灾区！)
     statusBadgeClass = "consensus-status divergence";
     statusBadgeText = "⚠️ 气象模型出现分歧：警惕突发对流";
-    const highModel = ecmwfMaxPop === maxPopAcrossAll ? "欧洲 ECMWF" : (gfsMaxPop === maxPopAcrossAll ? "美国 GFS" : "区域网格 JMA");
-    const lowModel = ecmwfMaxPop === minPopAcrossAll ? "欧洲 ECMWF" : (gfsMaxPop === minPopAcrossAll ? "美国 GFS" : "区域网格 JMA");
+    const getModelName = (val) => {
+      if (val === ecmwfMaxPop) return "欧洲 ECMWF";
+      if (val === gfsMaxPop) return "美国 GFS";
+      return "德国 ICON";
+    };
+    const highModel = getModelName(maxPopAcrossAll);
+    const lowModel = getModelName(minPopAcrossAll);
     expertAdvice = `【翻车预警】为什么平时天气预报不准？此时正是典型场景！${highModel} 模型预测有 ${maxPopAcrossAll}% 的降水概率，但 ${lowModel} 模型仅预测 ${minPopAcrossAll}%。这说明上空正处于弱不稳定能量场或对流边缘，降雨极具突发性与局部性，强烈建议随身备一把折叠伞以防万一！`;
   } else if (maxPopAcrossAll >= 65 && minPopAcrossAll >= 40) {
     // 场景 3：三大模型一致判定有明显降水
@@ -639,7 +644,7 @@ function renderChart() {
     // 降水概率三模型对比 (核心卖点)
     const ecmwf = (h.precipitation_probability_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
     const gfs = (h.precipitation_probability_gfs_seamless || []).slice(curIdx, curIdx + next24);
-    const jma = (h.precipitation_probability_jma_seamless || h.precipitation_probability || []).slice(curIdx, curIdx + next24);
+    const icon = (h.precipitation_probability_icon_seamless || h.precipitation_probability || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
@@ -663,12 +668,12 @@ function renderChart() {
         pointRadius: 2,
       },
       {
-        label: "日本 JMA 细网格 (%)",
-        data: jma,
+        label: "德国气象局 ICON (%)",
+        data: icon,
         borderColor: "#10b981",
         backgroundColor: "transparent",
         tension: 0.35,
-        borderWidth: 1.5,
+        borderWidth: 2,
         pointRadius: 2,
       }
     ];
@@ -721,6 +726,7 @@ function renderChart() {
     // 降水量 (毫米)
     const precipEcmwf = (h.precipitation_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
     const precipGfs = (h.precipitation_gfs_seamless || []).slice(curIdx, curIdx + next24);
+    const precipIcon = (h.precipitation_icon_seamless || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
@@ -734,7 +740,14 @@ function renderChart() {
         type: 'bar',
         label: "GFS 降水量 (mm)",
         data: precipGfs,
-        backgroundColor: "rgba(245, 158, 11, 0.5)",
+        backgroundColor: "rgba(245, 158, 11, 0.6)",
+        borderRadius: 4,
+      },
+      {
+        type: 'bar',
+        label: "ICON 降水量 (mm)",
+        data: precipIcon,
+        backgroundColor: "rgba(16, 185, 129, 0.6)",
         borderRadius: 4,
       }
     ];

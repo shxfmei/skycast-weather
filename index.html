@@ -199,29 +199,29 @@
             </div>
           </div>
 
-          <!-- 日本气象厅 JMA / 德国 ICON -->
-          <div class="model-card jma-card">
+          <!-- 德国国家气象局 ICON 模型 -->
+          <div class="model-card icon-card">
             <div class="model-meta">
               <div class="model-brand">
-                <span class="flag-icon">🇯🇵</span>
+                <span class="flag-icon">🇩🇪</span>
                 <div>
-                  <div class="model-name">JMA GSM</div>
-                  <div class="model-desc">日本气象厅（东亚沿海与季风细网格）</div>
+                  <div class="model-name">DWD ICON</div>
+                  <div class="model-desc">德国气象局高精度网格（全球精细数值三剑客）</div>
                 </div>
               </div>
-              <span class="badge badge-info">东亚优化</span>
+              <span class="badge badge-info">超高网格</span>
             </div>
             <div class="model-metrics">
               <div class="m-metric">
                 <span class="m-lbl">预测降水概率</span>
-                <span class="m-val highlight" id="jmaPrecipProb">--%</span>
+                <span class="m-val highlight" id="iconPrecipProb">--%</span>
               </div>
               <div class="m-metric">
                 <span class="m-lbl">模型预估气温</span>
-                <span class="m-val" id="jmaTemp">--°C</span>
+                <span class="m-val" id="iconTemp">--°C</span>
               </div>
             </div>
-            <div class="model-opinion" id="jmaOpinion">
+            <div class="model-opinion" id="iconOpinion">
               模型研判中...
             </div>
           </div>
@@ -393,9 +393,9 @@
     <footer class="app-footer">
       <div class="footer-models">
         <span>数据源接入：</span>
-        <span class="f-tag">ECMWF (欧洲)</span>
+        <span class="f-tag">ECMWF (欧洲中心)</span>
         <span class="f-tag">NOAA GFS (美国)</span>
-        <span class="f-tag">JMA (日本)</span>
+        <span class="f-tag">DWD ICON (德国气象局)</span>
         <span class="f-tag">Open-Meteo High-Res API</span>
       </div>
       <p class="footer-copy">SkyCast Pro · 针对“天气预报老是不准”痛点打造的个人专属微气象看板</p>

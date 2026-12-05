@@ -67,8 +67,8 @@ const dom = {
   aqiTag: document.getElementById("aqiTag"),
   currentHumidity: document.getElementById("currentHumidity"),
   humidityComfort: document.getElementById("humidityComfort"),
-  currentPressure: document.getElementById("currentPressure"),
-  pressureTrend: document.getElementById("pressureTrend"),
+  currentUvVal: document.getElementById("currentUvVal"),
+  currentUvSub: document.getElementById("currentUvSub"),
   consensusStatusBadge: document.getElementById("consensusStatusBadge"),
   consensusStatusText: document.getElementById("consensusStatusText"),
   ecmwfPrecipProb: document.getElementById("ecmwfPrecipProb"),
@@ -394,36 +394,51 @@ function updateUI() {
   else if (cur.relative_humidity_2m > 75) dom.humidityComfort.textContent = "空气潮湿 (体感发闷)";
   else dom.humidityComfort.textContent = "温润舒适";
 
-  // 紫外线指数
+  // 紫外线指数 (更新首屏速报红框位置及微指标)
   const curUv = (cur.uv_index !== undefined && cur.uv_index !== null) ? cur.uv_index : 0;
   const uvMaxArr = daily.uv_index_max_ecmwf_ifs025 || daily.uv_index_max_gfs_seamless || daily.uv_index_max || [];
   const maxUv = (uvMaxArr[0] !== undefined && uvMaxArr[0] !== null) ? Math.round(uvMaxArr[0]) : Math.round(curUv);
   
-  dom.boxUvIndex.textContent = curUv > 0 ? `${curUv.toFixed(1)}` : "0 (夜间)";
-  if (maxUv >= 8) {
-    dom.boxUvDesc.textContent = `甚强辐射 (今日峰值 ${maxUv})`;
-  } else if (maxUv >= 6) {
-    dom.boxUvDesc.textContent = `强紫外线 (今日峰值 ${maxUv})`;
-  } else if (maxUv >= 3) {
-    dom.boxUvDesc.textContent = `中等强度 (今日峰值 ${maxUv})`;
-  } else if (maxUv > 0) {
-    dom.boxUvDesc.textContent = `弱辐射 (今日峰值 ${maxUv})`;
-  } else {
-    dom.boxUvDesc.textContent = "无紫外线辐射，安全舒适";
+  // 1. 首屏速报卡片 (红框位置)
+  if (dom.currentUvVal) {
+    dom.currentUvVal.textContent = curUv > 0 ? `${curUv.toFixed(1)}` : "0 (弱)";
+  }
+  if (dom.currentUvSub) {
+    if (curUv >= 8) dom.currentUvSub.textContent = "甚强辐射 (避光)";
+    else if (curUv >= 6) dom.currentUvSub.textContent = "强辐射 (需防晒)";
+    else if (curUv >= 3) dom.currentUvSub.textContent = "中等强度";
+    else if (curUv > 0) dom.currentUvSub.textContent = "弱辐射 (安全)";
+    else dom.currentUvSub.textContent = maxUv > 0 ? `夜间 (日间最高 ${maxUv})` : "无辐射 (安全)";
   }
 
-  // 气压
-  dom.currentPressure.textContent = `${Math.round(cur.surface_pressure)} hPa`;
-  dom.boxPressure.textContent = `${Math.round(cur.surface_pressure)} hPa`;
-  if (cur.surface_pressure < 1005) {
-    dom.pressureTrend.textContent = "⚠️ 低压偏弱(注意对流)";
-    dom.boxPressureDesc.textContent = "低气压区，容易激发出对流阵雨";
-  } else if (cur.surface_pressure > 1025) {
-    dom.pressureTrend.textContent = "高压脊控制(晴朗)";
-    dom.boxPressureDesc.textContent = "强大冷高压控制，天气稳定干燥";
-  } else {
-    dom.pressureTrend.textContent = "气压平稳正常";
-    dom.boxPressureDesc.textContent = "标准大气压范围内，天气稳定";
+  // 2. 微指标卡片
+  if (dom.boxUvIndex) {
+    dom.boxUvIndex.textContent = curUv > 0 ? `${curUv.toFixed(1)}` : "0 (夜间)";
+  }
+  if (dom.boxUvDesc) {
+    if (maxUv >= 8) {
+      dom.boxUvDesc.textContent = `甚强辐射 (今日峰值 ${maxUv})`;
+    } else if (maxUv >= 6) {
+      dom.boxUvDesc.textContent = `强紫外线 (今日峰值 ${maxUv})`;
+    } else if (maxUv >= 3) {
+      dom.boxUvDesc.textContent = `中等强度 (今日峰值 ${maxUv})`;
+    } else if (maxUv > 0) {
+      dom.boxUvDesc.textContent = `弱辐射 (今日峰值 ${maxUv})`;
+    } else {
+      dom.boxUvDesc.textContent = "无紫外线辐射，安全舒适";
+    }
+  }
+
+  // 地面气压 (微指标备用)
+  if (dom.boxPressure) dom.boxPressure.textContent = `${Math.round(cur.surface_pressure)} hPa`;
+  if (dom.boxPressureDesc) {
+    if (cur.surface_pressure < 1005) {
+      dom.boxPressureDesc.textContent = "低气压区，容易激发出对流阵雨";
+    } else if (cur.surface_pressure > 1025) {
+      dom.boxPressureDesc.textContent = "强大冷高压控制，天气稳定干燥";
+    } else {
+      dom.boxPressureDesc.textContent = "标准大气压范围内，天气稳定";
+    }
   }
 
   // 8 格细节指标

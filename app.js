@@ -5,9 +5,9 @@
 
 // 状态管理
 const state = {
-  currentCity: "北京",
-  lat: 39.9075,
-  lon: 116.3972,
+  currentCity: "上海",
+  lat: 31.2304,
+  lon: 121.4737,
   weatherData: null,
   airQualityData: null,
   activeChartTab: "precip", // 'precip' | 'temp' | 'rainSum'

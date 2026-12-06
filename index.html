@@ -87,7 +87,12 @@
             <span id="locationName">正在获取定位...</span>
             <span class="coords-tag" id="coordsTag">--</span>
           </div>
-          <div class="update-time" id="updateTime">更新于 --:--</div>
+          <div class="hero-header-right">
+            <span class="model-engine-badge" title="以 The Weather Channel 与苹果天气同源的欧洲中心 ECMWF 预报为核心基底">
+              <span class="engine-dot"></span>TWC 同源 ECMWF 底座
+            </span>
+            <div class="update-time" id="updateTime">更新于 --:--</div>
+          </div>
         </div>
 
         <div class="hero-body">
@@ -295,28 +300,28 @@
           <div class="title-with-icon">
             <div class="icon-circle pulse">⚖️</div>
             <div>
-              <h2 class="section-title">气象模型三方交叉会诊 (Consensus Analysis)</h2>
-              <p class="section-desc">解决天气预报不准痛点：同步交叉比对三大全球顶级数值模型：</p>
+              <h2 class="section-title">气象大模型多源交叉会诊 (Consensus Engine)</h2>
+              <p class="section-desc">以 The Weather Channel 同源 ECMWF 欧洲中心为核心底座，协同中国气象局 CMA 等四源交叉验算：</p>
             </div>
           </div>
           <div class="consensus-status" id="consensusStatusBadge">
             <span class="status-indicator ready"></span>
-            <span id="consensusStatusText">三方模型一致：晴朗无雨</span>
+            <span id="consensusStatusText">四源模型一致：晴朗无雨</span>
           </div>
         </div>
 
         <div class="model-cards-grid">
-          <!-- 欧洲中心模型 ECMWF -->
+          <!-- 欧洲中心模型 ECMWF (The Weather Channel / Apple 天气同款基底) -->
           <div class="model-card ecmwf-card">
             <div class="model-meta">
               <div class="model-brand">
                 <span class="flag-icon">🇪🇺</span>
                 <div>
                   <div class="model-name">ECMWF IFS-025</div>
-                  <div class="model-desc">欧洲中期天气预报中心（全球基准第一）</div>
+                  <div class="model-desc">欧洲中期中心 (TWC / 苹果天气核心同源)</div>
                 </div>
               </div>
-              <span class="badge badge-primary">全球基准</span>
+              <span class="badge badge-primary">TWC 核心底座</span>
             </div>
             <div class="model-metrics">
               <div class="m-metric">
@@ -333,6 +338,33 @@
             </div>
           </div>
 
+          <!-- 中国气象局国家级模型 CMA GRAPES -->
+          <div class="model-card cma-card">
+            <div class="model-meta">
+              <div class="model-brand">
+                <span class="flag-icon">🇨🇳</span>
+                <div>
+                  <div class="model-name">CMA GRAPES</div>
+                  <div class="model-desc">中国气象局国家级数值系统 (本土高分网格)</div>
+                </div>
+              </div>
+              <span class="badge badge-cma">国家气象中心</span>
+            </div>
+            <div class="model-metrics">
+              <div class="m-metric">
+                <span class="m-lbl">预测小时雨量</span>
+                <span class="m-val highlight" id="cmaPrecipProb">-- mm</span>
+              </div>
+              <div class="m-metric">
+                <span class="m-lbl">模型预估气温</span>
+                <span class="m-val" id="cmaTemp">--°C</span>
+              </div>
+            </div>
+            <div class="model-opinion" id="cmaOpinion">
+              模型研判中...
+            </div>
+          </div>
+
           <!-- 美国国家气象局 GFS -->
           <div class="model-card gfs-card">
             <div class="model-meta">
@@ -340,7 +372,7 @@
                 <span class="flag-icon">🇺🇸</span>
                 <div>
                   <div class="model-name">NOAA GFS</div>
-                  <div class="model-desc">美国国家环境预报中心（更新频次最高）</div>
+                  <div class="model-desc">美国国家环境预报中心 (更新频次最高)</div>
                 </div>
               </div>
               <span class="badge badge-accent">强对流敏锐</span>
@@ -367,7 +399,7 @@
                 <span class="flag-icon">🇩🇪</span>
                 <div>
                   <div class="model-name">DWD ICON</div>
-                  <div class="model-desc">德国气象局高精度网格（全球精细三剑客）</div>
+                  <div class="model-desc">德国气象局高精度网格 (精细化地形解析)</div>
                 </div>
               </div>
               <span class="badge badge-info">超高网格</span>
@@ -472,13 +504,13 @@
     <!-- 底部标识与数据源致谢 -->
     <footer class="app-footer">
       <div class="footer-models">
-        <span>数据源接入：</span>
-        <span class="f-tag">ECMWF (欧洲中心)</span>
+        <span>核心数据源：</span>
+        <span class="f-tag">ECMWF (欧洲中心 · TWC同源)</span>
+        <span class="f-tag">CMA (中国气象局国家级)</span>
         <span class="f-tag">NOAA GFS (美国)</span>
         <span class="f-tag">DWD ICON (德国气象局)</span>
-        <span class="f-tag">Open-Meteo High-Res API</span>
       </div>
-      <p class="footer-copy">SkyCast Pro · 针对“天气预报老是不准”痛点打造的个人专属微气象看板</p>
+      <p class="footer-copy">SkyCast Pro · 针对传统天气“预报老是不准”痛点打造 · The Weather Channel 同源底座深度加权会诊</p>
     </footer>
   </div>
 

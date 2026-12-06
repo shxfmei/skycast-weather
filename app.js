@@ -153,24 +153,7 @@ function bindEvents() {
 
   // GPS 定位按钮
   dom.geoBtn.addEventListener("click", () => {
-    if (!navigator.geolocation) {
-      alert("当前浏览器不支持地理定位");
-      return;
-    }
-    showLoading("正在通过高精度 GPS 获取您当前的街区坐标...");
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        // 反查地名
-        const placeName = await reverseGeocode(latitude, longitude);
-        fetchWeather(latitude, longitude, placeName || "当前街区位置");
-      },
-      (err) => {
-        hideLoading();
-        alert(`无法获取精确定位: ${err.message || '请检查浏览器位置权限'}`);
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
+    locateUser(true);
   });
 
   // 搜索框输入防抖
@@ -203,21 +186,75 @@ function bindEvents() {
   });
 }
 
-// 尝试静默定位
-function tryAutoLocate() {
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        const placeName = await reverseGeocode(latitude, longitude);
-        fetchWeather(latitude, longitude, placeName || "当前街区位置");
-      },
-      () => {
-        // 用户拒绝或超时，保持默认城市无需报错
-      },
-      { timeout: 5000, maximumAge: 60000 }
-    );
+// ----------------- 轻量悬浮消息 Toast -----------------
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById("appToast");
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    t.classList.remove("show");
+  }, 3500);
+}
+
+// ----------------- 多级容灾智能定位 (GPS/Wi-Fi优先 -> IP备用无感回退) -----------------
+async function locateUser(isManual = false) {
+  if (isManual) {
+    showLoading("正在获取您的精确位置...");
   }
+
+  // 1. 尝试原生定位 (针对桌面端采用低功耗Wi-Fi/网络基站，避免硬件GPS超时)
+  const tryNativeGeo = () => {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        return reject(new Error("浏览器不支持定位"));
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve(pos.coords),
+        (err) => reject(err),
+        { timeout: 4500, enableHighAccuracy: false, maximumAge: 120000 }
+      );
+    });
+  };
+
+  try {
+    const coords = await tryNativeGeo();
+    const placeName = await reverseGeocode(coords.latitude, coords.longitude);
+    if (isManual) showToast(`已定位至：${placeName}`);
+    await fetchWeather(coords.latitude, coords.longitude, placeName || "当前位置");
+    return;
+  } catch (geoErr) {
+    console.warn("浏览器定位未响应或超时，自动无缝启动 IP 智能城市定位:", geoErr.message);
+  }
+
+  // 2. 原生定位超时/权限未给时，自动平滑回退至 IP 城市定位
+  try {
+    if (isManual) {
+      showLoading("正在通过网络基站获取您所在城市...");
+    }
+    const ipRes = await fetch("https://ipwho.is/?lang=zh-CN", { cache: "no-store" });
+    const ipData = await ipRes.json();
+    if (ipData && ipData.success && ipData.latitude && ipData.longitude) {
+      const cityName = ipData.city || ipData.region || "当前城市";
+      if (isManual) showToast(`已根据网络定位至：${cityName}`);
+      await fetchWeather(ipData.latitude, ipData.longitude, cityName);
+      return;
+    }
+  } catch (ipErr) {
+    console.warn("IP 备用定位失败:", ipErr);
+  }
+
+  // 3. 全链路失败兜底
+  if (isManual) {
+    hideLoading();
+    showToast("无法获取位置权限或超时，已保持当前城市");
+  }
+}
+
+function tryAutoLocate() {
+  locateUser(false);
 }
 
 // ----------------- 地理编码与反查 -----------------
@@ -260,7 +297,18 @@ async function searchCities(query) {
 
 async function reverseGeocode(lat, lon) {
   try {
-    // 使用开放逆地理编码或模糊标注
+    // 优先使用高精度免密客户端逆地理编码
+    const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`);
+    if (res.ok) {
+      const data = await res.json();
+      const place = data.city || data.locality || data.principalSubdivision;
+      if (place) return place;
+    }
+  } catch {
+    // 忽略
+  }
+
+  try {
     const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${lat.toFixed(2)},${lon.toFixed(2)}&count=1&language=zh&format=json`);
     const data = await res.json();
     if (data.results && data.results[0]) {

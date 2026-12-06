@@ -79,12 +79,6 @@ const dom = {
   cmaPrecipProb: document.getElementById("cmaPrecipProb"),
   cmaTemp: document.getElementById("cmaTemp"),
   cmaOpinion: document.getElementById("cmaOpinion"),
-  gfsPrecipProb: document.getElementById("gfsPrecipProb"),
-  gfsTemp: document.getElementById("gfsTemp"),
-  gfsOpinion: document.getElementById("gfsOpinion"),
-  iconPrecipProb: document.getElementById("iconPrecipProb"),
-  iconTemp: document.getElementById("iconTemp"),
-  iconOpinion: document.getElementById("iconOpinion"),
   conclusionText: document.getElementById("conclusionText"),
   hourlyTimeline: document.getElementById("hourlyTimeline"),
   dailyList: document.getElementById("dailyList"),
@@ -313,12 +307,12 @@ function calculateChinaAqi(pm25, pm10) {
   return Math.max(iaqiPm25, iaqiPm10);
 }
 
-// ----------------- 核心数据拉取 (并发多模型) -----------------
+// ----------------- 核心数据拉取 (中欧双权威气象大模型) -----------------
 async function fetchWeather(lat, lon, cityName) {
   state.lat = lat;
   state.lon = lon;
   state.currentCity = cityName;
-  showLoading(`正在向 The Weather Channel 同源 ECMWF 欧洲中心、中国气象局 CMA、美国 NOAA 调取 ${cityName} 气象会诊数据...`);
+  showLoading(`正在向 The Weather Channel 同源 ECMWF 欧洲中心与中国气象局 CMA 调取 ${cityName} 双轨会诊数据...`);
 
   try {
     // 1. 标准高精度实时微气象 (含实时 UV、能见度、气压、地表风速)
@@ -328,11 +322,11 @@ async function fetchWeather(lat, lon, cityName) {
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max`
       + `&timezone=auto&forecast_days=7`;
 
-    // 2. 四大全球及国家级顶级数值模型会诊序列 (ECMWF 欧洲中心[TWC底座] + CMA 中国气象局 + NOAA GFS + DWD ICON)
+    // 2. 双权威顶级数值模型双轨会诊序列 (ECMWF 欧洲中心[TWC底座] ✖️ CMA 中国气象局国家级)
     const ensembleUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code`
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`
-      + `&models=ecmwf_ifs025,cma_grapes_global,gfs_seamless,icon_seamless`
+      + `&models=ecmwf_ifs025,cma_grapes_global`
       + `&timezone=auto&forecast_days=7`;
 
     // 3. 空气质量高精度监测 (PM2.5, PM10 等)
@@ -395,9 +389,9 @@ function updateUI() {
   const daily = w.daily || {};
   const hourly = w.hourly || {};
 
-  // 归一化 daily 字段（兼容带模型后缀与不带模型后缀）
-  const dailyMaxArr = daily.temperature_2m_max_ecmwf_ifs025 || daily.temperature_2m_max || daily.temperature_2m_max_gfs_seamless || [cur.temperature_2m + 3];
-  const dailyMinArr = daily.temperature_2m_min_ecmwf_ifs025 || daily.temperature_2m_min || daily.temperature_2m_min_gfs_seamless || [cur.temperature_2m - 3];
+  // 归一化 daily 字段（以 ECMWF IFS 0.25 TWC底座为主，CMA 为本土修正）
+  const dailyMaxArr = daily.temperature_2m_max_ecmwf_ifs025 || daily.temperature_2m_max_cma_grapes_global || daily.temperature_2m_max || [cur.temperature_2m + 3];
+  const dailyMinArr = daily.temperature_2m_min_ecmwf_ifs025 || daily.temperature_2m_min_cma_grapes_global || daily.temperature_2m_min || [cur.temperature_2m - 3];
   const dailySunrise = daily.sunrise_ecmwf_ifs025 || daily.sunrise || [];
   const dailySunset = daily.sunset_ecmwf_ifs025 || daily.sunset || [];
 
@@ -500,10 +494,8 @@ function updateUI() {
     curUv = cur.uv_index;
   } else if (hourly.uv_index && hourly.uv_index[curHourIndex] !== undefined && hourly.uv_index[curHourIndex] !== null) {
     curUv = hourly.uv_index[curHourIndex];
-  } else if (hourly.uv_index_gfs_seamless && hourly.uv_index_gfs_seamless[curHourIndex] !== undefined) {
-    curUv = hourly.uv_index_gfs_seamless[curHourIndex];
   }
-  const uvMaxArr = daily.uv_index_max_ecmwf_ifs025 || daily.uv_index_max_gfs_seamless || daily.uv_index_max || [];
+  const uvMaxArr = daily.uv_index_max_ecmwf_ifs025 || daily.uv_index_max || [];
   const maxUv = (uvMaxArr[0] !== undefined && uvMaxArr[0] !== null) ? Math.round(uvMaxArr[0]) : Math.round(curUv);
 
   state.curUv = curUv;
@@ -707,35 +699,25 @@ function findCurrentHourIndex(times) {
   return idx >= 0 ? idx : 0;
 }
 
-// ----------------- 多模型交叉会诊与避坑逻辑 (TWC同源 ECMWF + CMA 国家级 + NOAA + DWD) -----------------
+// ----------------- 中欧双权威双轨交叉会诊与避坑逻辑 (ECMWF TWC同源 ✖️ CMA 国家级) -----------------
 function runModelConsultation(w, startIdx) {
   const h = w.hourly;
   const next24 = 24;
 
-  // 获取四大模型未来 24 小时的降水概率与降水量序列
+  // 获取 ECMWF 与 CMA 未来 24 小时的降水与气温序列
   const ecmwfPopArr = (h.precipitation_probability_ecmwf_ifs025 || []).slice(startIdx, startIdx + next24);
-  const gfsPopArr = (h.precipitation_probability_gfs_seamless || []).slice(startIdx, startIdx + next24);
-  const iconPopArr = (h.precipitation_probability_icon_seamless || h.precipitation_probability || []).slice(startIdx, startIdx + next24);
-  const cmaPrecipArr = (h.precipitation_cma_grapes_global || []).slice(startIdx, startIdx + next24);
-
-  // 获取四大模型温度序列
   const ecmwfTempArr = (h.temperature_2m_ecmwf_ifs025 || []).slice(startIdx, startIdx + next24);
-  const gfsTempArr = (h.temperature_2m_gfs_seamless || []).slice(startIdx, startIdx + next24);
-  const iconTempArr = (h.temperature_2m_icon_seamless || h.temperature_2m || []).slice(startIdx, startIdx + next24);
+  const cmaPrecipArr = (h.precipitation_cma_grapes_global || []).slice(startIdx, startIdx + next24);
   const cmaTempArr = (h.temperature_2m_cma_grapes_global || []).slice(startIdx, startIdx + next24);
 
   // 核心计算指标
   const ecmwfMaxPop = ecmwfPopArr.length ? Math.max(...ecmwfPopArr) : 0;
-  const gfsMaxPop = gfsPopArr.length ? Math.max(...gfsPopArr) : 0;
-  const iconMaxPop = iconPopArr.length ? Math.max(...iconPopArr) : 0;
   const cmaMaxMm = cmaPrecipArr.length ? Math.max(...cmaPrecipArr) : 0;
 
   const curEcmwfTemp = ecmwfTempArr[0] !== undefined ? Math.round(ecmwfTempArr[0]) : Math.round(w.current.temperature_2m);
-  const curGfsTemp = gfsTempArr[0] !== undefined ? Math.round(gfsTempArr[0]) : Math.round(w.current.temperature_2m);
-  const curIconTemp = iconTempArr[0] !== undefined ? Math.round(iconTempArr[0]) : Math.round(w.current.temperature_2m);
   const curCmaTemp = cmaTempArr[0] !== undefined ? Math.round(cmaTempArr[0]) : Math.round(w.current.temperature_2m);
 
-  // 1. 填入 ECMWF (The Weather Channel / 苹果天气同源底座)
+  // 1. 填入 ECMWF (The Weather Channel / 苹果天气同款核心底座)
   dom.ecmwfPrecipProb.textContent = `${ecmwfMaxPop}%`;
   dom.ecmwfTemp.textContent = `${curEcmwfTemp}°C`;
   dom.ecmwfOpinion.textContent = getModelStance("ECMWF(TWC同款)", ecmwfMaxPop);
@@ -757,55 +739,28 @@ function runModelConsultation(w, startIdx) {
     }
   }
 
-  // 3. 填入 GFS
-  dom.gfsPrecipProb.textContent = `${gfsMaxPop}%`;
-  dom.gfsTemp.textContent = `${curGfsTemp}°C`;
-  dom.gfsOpinion.textContent = getModelStance("GFS", gfsMaxPop);
-
-  // 4. 填入 ICON
-  dom.iconPrecipProb.textContent = `${iconMaxPop}%`;
-  dom.iconTemp.textContent = `${curIconTemp}°C`;
-  dom.iconOpinion.textContent = getModelStance("ICON", iconMaxPop);
-
-  // 综合会诊裁决与避坑研判 (Consensus Algorithm)
-  const maxPopAcrossAll = Math.max(ecmwfMaxPop, gfsMaxPop, iconMaxPop);
-  const minPopAcrossAll = Math.min(ecmwfMaxPop, gfsMaxPop, iconMaxPop);
-  const popSpread = maxPopAcrossAll - minPopAcrossAll; // 分歧幅度
-
+  // 双轨会诊裁决与避坑研判 (Dual-Engine Consensus Algorithm)
   let statusBadgeClass = "consensus-status";
-  let statusBadgeText = "四源模型一致：晴朗无降水";
+  let statusBadgeText = "双源高度一致：晴朗无雨";
   let expertAdvice = "";
 
-  // 决策树 (结合 ECMWF 核心权威性与 CMA 本土修正)
-  if (maxPopAcrossAll < 25 && cmaMaxMm === 0) {
+  if (ecmwfMaxPop < 25 && cmaMaxMm === 0) {
     // 场景 1：欧洲中心(TWC同款)与中国气象局 CMA 全部判定无雨 -> 极高置信度好天气
-    statusBadgeText = "四源极高一致：晴朗无雨 (置信度 99%)";
-    expertAdvice = `欧洲中期中心 (ECMWF, The Weather Channel 同源底座)、中国气象局国家级模型 (CMA) 及全球各大数值预报均未检测到有效降雨回波，24 小时最大降水概率仅 ${maxPopAcrossAll}%、小时降水量 0.0mm。可以 100% 放心轻装出行，商业天气软件若误报降雨多为假回波或过时缓存。`;
-  } else if (cmaMaxMm > 0.5 && ecmwfMaxPop < 25) {
-    // 场景 2：全球模型平稳，但 CMA 中国气象局本土高分辨率捕捉到局地对流
+    statusBadgeText = "双源极高共识：晴朗无雨 (置信度 99%)";
+    expertAdvice = `欧洲中期天气中心 (ECMWF, The Weather Channel 同源底座) 与中国气象局国家级数值系统 (CMA) 双双坚决判定无降水信号（降雨几率低至 ${ecmwfMaxPop}%、小时降水量 0.0mm）。中欧两大顶级权威高度一致，完全放心轻装出行！`;
+  } else if (cmaMaxMm >= 0.2 && ecmwfMaxPop < 35) {
+    // 场景 2：全球模型判定平稳，但 CMA 中国气象局本土高分辨率捕捉到局地对流
     statusBadgeClass = "consensus-status divergence";
-    statusBadgeText = "⚠️ CMA 本土模型预警：警惕局部对流阵雨";
-    expertAdvice = `【关键分歧警示】全球模型 ECMWF (The Weather Channel 底座) 判定大范围晴好(降水几率仅 ${ecmwfMaxPop}%)，但中国气象局 CMA 本土高分网格捕捉到了局地弱对流气流(${cmaMaxMm.toFixed(1)}mm/h)。此类天气极易引发“十里不同天”的局部突发短时小阵雨，建议出门包里备一把折叠伞！`;
-  } else if (popSpread >= 35) {
-    // 场景 3：欧美模型发生显著分歧
-    statusBadgeClass = "consensus-status divergence";
-    statusBadgeText = "⚠️ 气象大模型出现分歧：警惕突发变天";
-    const getModelName = (val) => {
-      if (val === ecmwfMaxPop) return "欧洲 ECMWF (TWC底座)";
-      if (val === gfsMaxPop) return "美国 GFS";
-      return "德国 ICON";
-    };
-    const highModel = getModelName(maxPopAcrossAll);
-    const lowModel = getModelName(minPopAcrossAll);
-    expertAdvice = `【避坑预警】平时天气预报为何会突然不准？此时正是典型场景！${highModel} 模型预测有 ${maxPopAcrossAll}% 的降水概率，但 ${lowModel} 模型仅预测 ${minPopAcrossAll}%。这说明近地层能量场不稳定，降水具有高度突发性与狭窄带状特征，强烈建议随身备好雨具。`;
-  } else if (maxPopAcrossAll >= 60 && (cmaMaxMm > 0 || minPopAcrossAll >= 40)) {
-    // 场景 4：四源一致高概率确定性降水
-    statusBadgeText = "四源高置信度：确定性降雨 (建议必带伞)";
-    expertAdvice = `The Weather Channel 同源 ECMWF、中国气象局 CMA 及 GFS 四大顶级系统高度共识，未来 24 小时内降水概率高达 ${maxPopAcrossAll}%。属于大范围系统性降水过程，出门务必携带坚固雨伞，注意道路湿滑与交通安全。`;
+    statusBadgeText = "⚠️ CMA 本土模型预警：警惕局部突发对流小阵雨";
+    expertAdvice = `【关键分歧警示】全球模型 ECMWF (The Weather Channel 底座) 判定大范围晴好(降水几率仅 ${ecmwfMaxPop}%)，但中国气象局 CMA 本土高分网格捕捉到了局地弱对流气流(${cmaMaxMm.toFixed(1)}mm/h)。此类天气极易引发“十里不同天”的局部突发短时小阵雨，建议外出包里备一把折叠伞以防万一！`;
+  } else if (ecmwfMaxPop >= 50 || (ecmwfMaxPop >= 35 && cmaMaxMm > 0)) {
+    // 场景 3：确定性降水
+    statusBadgeText = "双源高置信度：确定性降雨 (建议必带伞)";
+    expertAdvice = `The Weather Channel 同源 ECMWF 与中国气象局 CMA 达成高确定性共识：预计有降水过程（最大降水几率 ${ecmwfMaxPop}%，局地小时降水达 ${cmaMaxMm.toFixed(1)}mm）。大范围系统性降水来袭，出门务必随身带伞并注意路滑。`;
   } else {
-    // 场景 5：分散弱降水
-    statusBadgeText = "中等置信度：可能有零星分散短时降水";
-    expertAdvice = `多模型预测未来 24 小时降水概率在 ${minPopAcrossAll}% ~ ${maxPopAcrossAll}% 之间，可能伴有短时弱阵雨或局部分散小雨，雨势轻微，建议关注出门前 1 小时的实时雷达回波。`;
+    // 场景 4：弱降水或局部多云
+    statusBadgeText = "中等置信度：可能有零星分散短时小阵雨";
+    expertAdvice = `中欧双模型研判：ECMWF 降水几率约 ${ecmwfMaxPop}%，CMA 预估降水 ${cmaMaxMm.toFixed(1)}mm，可能伴有极短时间局部分散性弱阵雨，雨势轻微，出门前留意一下窗外天气。`;
   }
 
   dom.consensusStatusBadge.className = statusBadgeClass;
@@ -813,7 +768,9 @@ function runModelConsultation(w, startIdx) {
   dom.conclusionText.textContent = expertAdvice;
 
   // 联动刷新日常生活场景建议
-  updateLifestyleCards(maxPopAcrossAll, popSpread, w);
+  const effectivePop = Math.max(ecmwfMaxPop, cmaMaxMm > 0 ? 50 : 0);
+  const popSpread = Math.abs(ecmwfMaxPop - (cmaMaxMm > 0 ? 60 : 0));
+  updateLifestyleCards(effectivePop, popSpread, w);
 }
 
 function getModelStance(name, pop) {
@@ -923,40 +880,20 @@ function renderChart() {
   let yAxisConfig = {};
 
   if (state.activeChartTab === "precip") {
-    // 降水概率三模型对比 (核心卖点)
+    // 降水概率 (以 ECMWF IFS 0.25 TWC同源底座为核心基准)
     const ecmwf = (h.precipitation_probability_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
-    const gfs = (h.precipitation_probability_gfs_seamless || []).slice(curIdx, curIdx + next24);
-    const icon = (h.precipitation_probability_icon_seamless || h.precipitation_probability || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
-        label: "ECMWF (TWC同款底座) (%)",
+        label: "ECMWF (TWC同款底座) 降雨概率 (%)",
         data: ecmwf,
         borderColor: "#38bdf8",
-        backgroundColor: "rgba(56, 189, 248, 0.15)",
+        backgroundColor: "rgba(56, 189, 248, 0.18)",
         fill: true,
         tension: 0.35,
-        borderWidth: 2.5,
-        pointRadius: 2,
-      },
-      {
-        label: "美国 NOAA GFS (%)",
-        data: gfs,
-        borderColor: "#f59e0b",
-        backgroundColor: "transparent",
-        borderDash: [4, 4],
-        tension: 0.35,
-        borderWidth: 2,
-        pointRadius: 2,
-      },
-      {
-        label: "德国气象局 ICON (%)",
-        data: icon,
-        borderColor: "#10b981",
-        backgroundColor: "transparent",
-        tension: 0.35,
-        borderWidth: 2,
-        pointRadius: 2,
+        borderWidth: 2.8,
+        pointRadius: 3,
+        pointBackgroundColor: "#38bdf8",
       }
     ];
 
@@ -971,38 +908,31 @@ function renderChart() {
     };
 
   } else if (state.activeChartTab === "temp") {
-    // 逐小时温度 (ECMWF TWC底座 + CMA 中国气象局 + NOAA GFS)
+    // 逐小时温度 (ECMWF TWC同款底座 ✖️ CMA 中国气象局国家级)
     const ecmwfTemp = (h.temperature_2m_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
     const cmaTemp = (h.temperature_2m_cma_grapes_global || []).slice(curIdx, curIdx + next24);
-    const gfsTemp = (h.temperature_2m_gfs_seamless || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
-        label: "ECMWF (TWC底座) (°C)",
+        label: "ECMWF (TWC同款底座) (°C)",
         data: ecmwfTemp,
-        borderColor: "#f43f5e",
-        backgroundColor: "rgba(244, 63, 94, 0.12)",
+        borderColor: "#38bdf8",
+        backgroundColor: "rgba(56, 189, 248, 0.12)",
         fill: true,
         tension: 0.35,
         borderWidth: 2.5,
+        pointRadius: 2.5,
+        pointBackgroundColor: "#38bdf8",
       },
       {
-        label: "CMA 中国气象局 (°C)",
+        label: "CMA 中国气象局国家级 (°C)",
         data: cmaTemp,
-        borderColor: "#fb7185",
+        borderColor: "#f43f5e",
         backgroundColor: "transparent",
         tension: 0.35,
-        borderWidth: 2,
-        pointRadius: 2,
-      },
-      {
-        label: "NOAA GFS (°C)",
-        data: gfsTemp,
-        borderColor: "#a855f7",
-        backgroundColor: "transparent",
-        borderDash: [5, 5],
-        tension: 0.35,
-        borderWidth: 1.8,
+        borderWidth: 2.2,
+        pointRadius: 2.5,
+        pointBackgroundColor: "#f43f5e",
       }
     ];
 
@@ -1015,39 +945,23 @@ function renderChart() {
     };
 
   } else if (state.activeChartTab === "rainSum") {
-    // 降水量 (毫米)
+    // 降水量 (毫米) (ECMWF ✖️ CMA)
     const precipEcmwf = (h.precipitation_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
     const precipCma = (h.precipitation_cma_grapes_global || []).slice(curIdx, curIdx + next24);
-    const precipGfs = (h.precipitation_gfs_seamless || []).slice(curIdx, curIdx + next24);
-    const precipIcon = (h.precipitation_icon_seamless || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
         type: 'bar',
-        label: "ECMWF (TWC底座) (mm)",
+        label: "ECMWF (TWC同款) 降水量 (mm)",
         data: precipEcmwf,
-        backgroundColor: "rgba(56, 189, 248, 0.7)",
+        backgroundColor: "rgba(56, 189, 248, 0.75)",
         borderRadius: 4,
       },
       {
         type: 'bar',
-        label: "CMA 中国气象局 (mm)",
+        label: "CMA 中国气象局 降水量 (mm)",
         data: precipCma,
-        backgroundColor: "rgba(244, 63, 94, 0.7)",
-        borderRadius: 4,
-      },
-      {
-        type: 'bar',
-        label: "GFS (mm)",
-        data: precipGfs,
-        backgroundColor: "rgba(245, 158, 11, 0.6)",
-        borderRadius: 4,
-      },
-      {
-        type: 'bar',
-        label: "ICON (mm)",
-        data: precipIcon,
-        backgroundColor: "rgba(16, 185, 129, 0.6)",
+        backgroundColor: "rgba(244, 63, 94, 0.75)",
         borderRadius: 4,
       }
     ];
@@ -1111,9 +1025,9 @@ function renderHourlyTimeline(w, curIdx) {
   const h = w.hourly;
   const next24 = 24;
   const timeSlice = h.time.slice(curIdx, curIdx + next24);
-  const tempSlice = (h.temperature_2m_ecmwf_ifs025 || h.temperature_2m_gfs_seamless || h.temperature_2m || []).slice(curIdx, curIdx + next24);
-  const popSlice = (h.precipitation_probability_ecmwf_ifs025 || h.precipitation_probability_gfs_seamless || h.precipitation_probability || []).slice(curIdx, curIdx + next24);
-  const codeSlice = (h.weather_code_ecmwf_ifs025 || h.weather_code_gfs_seamless || h.weather_code || []).slice(curIdx, curIdx + next24);
+  const tempSlice = (h.temperature_2m_ecmwf_ifs025 || h.temperature_2m_cma_grapes_global || h.temperature_2m || []).slice(curIdx, curIdx + next24);
+  const popSlice = (h.precipitation_probability_ecmwf_ifs025 || h.precipitation_probability || []).slice(curIdx, curIdx + next24);
+  const codeSlice = (h.weather_code_ecmwf_ifs025 || h.weather_code_cma_grapes_global || h.weather_code || []).slice(curIdx, curIdx + next24);
 
   dom.hourlyTimeline.innerHTML = timeSlice.map((t, i) => {
     const dateObj = new Date(t);
@@ -1142,9 +1056,9 @@ function renderDailyList(w) {
   const d = w.daily;
   if (!d || !d.time) return;
 
-  const maxArr = d.temperature_2m_max_ecmwf_ifs025 || d.temperature_2m_max || d.temperature_2m_max_gfs_seamless || [];
-  const minArr = d.temperature_2m_min_ecmwf_ifs025 || d.temperature_2m_min || d.temperature_2m_min_gfs_seamless || [];
-  const codeArr = d.weather_code_ecmwf_ifs025 || d.weather_code || d.weather_code_gfs_seamless || [];
+  const maxArr = d.temperature_2m_max_ecmwf_ifs025 || d.temperature_2m_max_cma_grapes_global || d.temperature_2m_max || [];
+  const minArr = d.temperature_2m_min_ecmwf_ifs025 || d.temperature_2m_min_cma_grapes_global || d.temperature_2m_min || [];
+  const codeArr = d.weather_code_ecmwf_ifs025 || d.weather_code_cma_grapes_global || d.weather_code || [];
   const popMaxArr = d.precipitation_probability_max_ecmwf_ifs025 || d.precipitation_probability_max || [];
 
   if (maxArr.length === 0) return;

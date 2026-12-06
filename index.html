@@ -294,19 +294,19 @@
         </div>
       </section>
 
-      <!-- 6. 核心功能：多模型交叉会诊看板 (倒数第二) -->
+      <!-- 6. 核心功能：中欧双权威气象大模型双轨会诊 (倒数第二) -->
       <section class="section-card consultation-card">
         <div class="section-header">
           <div class="title-with-icon">
             <div class="icon-circle pulse">⚖️</div>
             <div>
-              <h2 class="section-title">气象大模型多源交叉会诊 (Consensus Engine)</h2>
-              <p class="section-desc">以 The Weather Channel 同源 ECMWF 欧洲中心为核心底座，协同中国气象局 CMA 等四源交叉验算：</p>
+              <h2 class="section-title">中欧双权威模型双轨会诊 (Dual-Engine Consensus)</h2>
+              <p class="section-desc">全球综合第一 (ECMWF / TWC底座) ✖️ 中国气象局国家级数值系统 (CMA) 深度交叉比对：</p>
             </div>
           </div>
           <div class="consensus-status" id="consensusStatusBadge">
             <span class="status-indicator ready"></span>
-            <span id="consensusStatusText">四源模型一致：晴朗无雨</span>
+            <span id="consensusStatusText">双源高度一致：晴朗无雨</span>
           </div>
         </div>
 
@@ -318,7 +318,7 @@
                 <span class="flag-icon">🇪🇺</span>
                 <div>
                   <div class="model-name">ECMWF IFS-025</div>
-                  <div class="model-desc">欧洲中期中心 (TWC / 苹果天气核心同源)</div>
+                  <div class="model-desc">欧洲中期天气中心 (The Weather Channel 核心同源)</div>
                 </div>
               </div>
               <span class="badge badge-primary">TWC 核心底座</span>
@@ -364,68 +364,14 @@
               模型研判中...
             </div>
           </div>
-
-          <!-- 美国国家气象局 GFS -->
-          <div class="model-card gfs-card">
-            <div class="model-meta">
-              <div class="model-brand">
-                <span class="flag-icon">🇺🇸</span>
-                <div>
-                  <div class="model-name">NOAA GFS</div>
-                  <div class="model-desc">美国国家环境预报中心 (更新频次最高)</div>
-                </div>
-              </div>
-              <span class="badge badge-accent">强对流敏锐</span>
-            </div>
-            <div class="model-metrics">
-              <div class="m-metric">
-                <span class="m-lbl">预测降水概率</span>
-                <span class="m-val highlight" id="gfsPrecipProb">--%</span>
-              </div>
-              <div class="m-metric">
-                <span class="m-lbl">模型预估气温</span>
-                <span class="m-val" id="gfsTemp">--°C</span>
-              </div>
-            </div>
-            <div class="model-opinion" id="gfsOpinion">
-              模型研判中...
-            </div>
-          </div>
-
-          <!-- 德国国家气象局 ICON 模型 -->
-          <div class="model-card icon-card">
-            <div class="model-meta">
-              <div class="model-brand">
-                <span class="flag-icon">🇩🇪</span>
-                <div>
-                  <div class="model-name">DWD ICON</div>
-                  <div class="model-desc">德国气象局高精度网格 (精细化地形解析)</div>
-                </div>
-              </div>
-              <span class="badge badge-info">超高网格</span>
-            </div>
-            <div class="model-metrics">
-              <div class="m-metric">
-                <span class="m-lbl">预测降水概率</span>
-                <span class="m-val highlight" id="iconPrecipProb">--%</span>
-              </div>
-              <div class="m-metric">
-                <span class="m-lbl">模型预估气温</span>
-                <span class="m-val" id="iconTemp">--°C</span>
-              </div>
-            </div>
-            <div class="model-opinion" id="iconOpinion">
-              模型研判中...
-            </div>
-          </div>
         </div>
 
         <!-- 专家会诊结论与避坑警报 -->
         <div class="consultation-conclusion" id="consultationAdvice">
           <div class="conclusion-icon">💡</div>
           <div class="conclusion-content">
-            <div class="conclusion-heading">专家会诊出门裁决：</div>
-            <p id="conclusionText">正在综合三大模型对未来 24 小时的降水云团与气压梯度进行交叉验算...</p>
+            <div class="conclusion-heading">专家双轨会诊出行裁决：</div>
+            <p id="conclusionText">正在综合欧洲中心 ECMWF 与中国气象局 CMA 对未来 24 小时微气象进行交叉验算...</p>
           </div>
         </div>
       </section>
@@ -504,13 +450,11 @@
     <!-- 底部标识与数据源致谢 -->
     <footer class="app-footer">
       <div class="footer-models">
-        <span>核心数据源：</span>
-        <span class="f-tag">ECMWF (欧洲中心 · TWC同源)</span>
-        <span class="f-tag">CMA (中国气象局国家级)</span>
-        <span class="f-tag">NOAA GFS (美国)</span>
-        <span class="f-tag">DWD ICON (德国气象局)</span>
+        <span>双核心权威数据源：</span>
+        <span class="f-tag">ECMWF (欧洲中心 · The Weather Channel 同源底座)</span>
+        <span class="f-tag">CMA (中国气象局国家级数值预报中心)</span>
       </div>
-      <p class="footer-copy">SkyCast Pro · 针对传统天气“预报老是不准”痛点打造 · The Weather Channel 同源底座深度加权会诊</p>
+      <p class="footer-copy">SkyCast Pro · 针对传统天气“预报老是不准”痛点打造 · ECMWF (TWC底座) ✖️ CMA 双轨交叉会诊</p>
     </footer>
   </div>
 

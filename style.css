@@ -217,6 +217,7 @@ body {
   position: relative;
   display: flex;
   align-items: center;
+  gap: 8px;
   background: var(--card-bg-solid);
   background: var(--card-bg);
   backdrop-filter: blur(12px);

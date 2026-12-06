@@ -51,7 +51,6 @@ const dom = {
   citySearch: document.getElementById("citySearch"),
   geoBtn: document.getElementById("geoBtn"),
   refreshBtn: document.getElementById("refreshBtn"),
-  heroRefreshBtn: document.getElementById("heroRefreshBtn"),
   searchDropdown: document.getElementById("searchDropdown"),
   loadingOverlay: document.getElementById("loadingOverlay"),
   loadingText: document.getElementById("loadingText"),
@@ -171,9 +170,6 @@ function bindEvents() {
 
   if (dom.refreshBtn) {
     dom.refreshBtn.addEventListener("click", handleRefresh);
-  }
-  if (dom.heroRefreshBtn) {
-    dom.heroRefreshBtn.addEventListener("click", handleRefresh);
   }
 
   // 搜索框输入防抖

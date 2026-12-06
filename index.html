@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=2.2">
+  <link rel="stylesheet" href="style.css?v=3.0">
 </head>
 <body>
   <!-- 背景动态光晕与粒子画板 -->
@@ -94,12 +94,7 @@
             <span class="coords-tag" id="coordsTag">--</span>
           </div>
           <div class="hero-header-right">
-            <button id="heroRefreshBtn" class="hero-refresh-pill" title="点击立即刷新当前天气">
-              <svg class="refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-              </svg>
-              <span id="updateTime">更新于 --:--</span>
-            </button>
+            <span class="update-time" id="updateTime">实时更新于 --:--</span>
           </div>
         </div>
 
@@ -495,6 +490,6 @@
   </div>
 
   <div id="appToast" class="app-toast"></div>
-  <script src="app.js?v=2.5"></script>
+  <script src="app.js?v=3.0"></script>
 </body>
 </html>

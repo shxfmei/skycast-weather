@@ -290,26 +290,6 @@ body {
   border-color: rgba(56, 189, 248, 0.35);
 }
 
-.hero-refresh-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--text-muted);
-  font-size: 12px;
-  padding: 4px 11px;
-  border-radius: 9999px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.hero-refresh-pill:hover {
-  background: rgba(56, 189, 248, 0.14);
-  color: #7dd3fc;
-  border-color: rgba(56, 189, 248, 0.3);
-}
-
 .refresh-svg {
   width: 14px;
   height: 14px;

@@ -508,7 +508,7 @@ function updateUI() {
   setText(dom.apparentTemp, `${Math.round(cur.apparent_temperature)}°`);
 
   // 速报小格：降水概率
-  const curHourIndex = findCurrentHourIndex(hourly.time || []);
+  const curHourIndex = findCurrentHourIndex(hourly.time || [], cur.time);
   let curPop = 0;
   if (hourly.precipitation_probability_ecmwf_ifs025) {
     curPop = hourly.precipitation_probability_ecmwf_ifs025[curHourIndex] || 0;
@@ -762,13 +762,41 @@ function updateVisibilityWidget(visMeters) {
   }
 }
 
-// 找到当前时间对应 hourly 的索引
-function findCurrentHourIndex(times) {
+// 找到当前时间对应 hourly 的精准索引 (彻底杜绝 UTC 与当地时区 8 小时偏差)
+function findCurrentHourIndex(times, currentTimeStr) {
   if (!times || times.length === 0) return 0;
+
+  // 1. 优先使用 Open-Meteo current.time (已包含 location 真实当地时区，如 "2026-12-06T11:00")
+  if (currentTimeStr) {
+    const target = currentTimeStr.slice(0, 13);
+    const idx = times.findIndex(t => t.startsWith(target));
+    if (idx >= 0) return idx;
+  }
+
+  // 2. 备用：使用本地时间 YYYY-MM-DDTHH (注意绝不能用 toISOString()，因为那是 UTC 时间会偏离 8 小时！)
   const now = new Date();
-  const currentIsoPrefix = now.toISOString().slice(0, 13); // "2026-12-05T16"
-  const idx = times.findIndex(t => t.startsWith(currentIsoPrefix));
-  return idx >= 0 ? idx : 0;
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const hour = String(now.getHours()).padStart(2, '0');
+  const localTarget = `${year}-${month}-${day}T${hour}`;
+
+  const idx = times.findIndex(t => t.startsWith(localTarget));
+  if (idx >= 0) return idx;
+
+  // 3. 兜底：计算与当前时间最近的时刻
+  const nowMs = now.getTime();
+  let closestIdx = 0;
+  let minDiff = Infinity;
+  for (let i = 0; i < times.length; i++) {
+    const tMs = new Date(times[i]).getTime();
+    const diff = Math.abs(tMs - nowMs);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closestIdx = i;
+    }
+  }
+  return closestIdx;
 }
 
 // ----------------- 分层气象模式会诊 (近期本土 CMA ✖️ 中长期 ECMWF 全球最强 & GFS 全球系统) -----------------
@@ -955,12 +983,12 @@ function updateLifestyleCards(maxPop, popSpread, w) {
 function renderChart() {
   if (!state.weatherData || !state.weatherData.hourly) return;
   const h = state.weatherData.hourly;
-  const curIdx = findCurrentHourIndex(h.time);
+  const curIdx = findCurrentHourIndex(h.time, state.weatherData.current?.time);
   const next24 = 24;
 
-  const labels = h.time.slice(curIdx, curIdx + next24).map(t => {
-    const d = new Date(t);
-    return `${d.getHours()}:00`;
+  const labels = h.time.slice(curIdx, curIdx + next24).map((t, i) => {
+    const hour = parseInt(t.slice(11, 13), 10);
+    return i === 0 ? "现在" : `${hour}:00`;
   });
 
   const ctx = dom.chartCanvas.getContext("2d");
@@ -1153,6 +1181,7 @@ function renderChart() {
       }
     }
   });
+  window.appChart = state.chartInstance;
 }
 
 // ----------------- 逐小时滚动时间轴 -----------------
@@ -1165,8 +1194,7 @@ function renderHourlyTimeline(w, curIdx) {
   const codeSlice = (h.weather_code_cma_grapes_global || h.weather_code_ecmwf_ifs025 || h.weather_code || []).slice(curIdx, curIdx + next24);
 
   setHTML(dom.hourlyTimeline, timeSlice.map((t, i) => {
-    const dateObj = new Date(t);
-    const hour = dateObj.getHours();
+    const hour = parseInt(t.slice(11, 13), 10);
     const timeLabel = i === 0 ? "现在" : `${hour}:00`;
     const temp = Math.round(tempSlice[i]);
     const pop = popSlice[i] || 0;

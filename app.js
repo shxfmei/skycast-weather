@@ -157,15 +157,27 @@ function bindEvents() {
     locateUser(true);
   });
 
-  // 刷新天气按钮事件 (搜索栏按钮 + 焦点卡更新胶囊双触发)
+  // 刷新天气按钮事件 (整页所有卡片和图表全量刷新)
   const handleRefresh = async () => {
     const svgs = document.querySelectorAll(".refresh-svg");
     svgs.forEach(s => s.classList.add("spin-anim"));
-    setTimeout(() => svgs.forEach(s => s.classList.remove("spin-anim")), 800);
 
-    showToast(`正在刷新 ${state.currentCity} 最新天气数据...`);
+    const container = document.getElementById("appMainContainer");
+    if (container) {
+      container.classList.remove("refresh-flash");
+      void container.offsetWidth; // 触发 reflow 重置动画
+      container.classList.add("refresh-flash");
+    }
+
+    showToast(`正在刷新 ${state.currentCity} 整页微气象数据...`);
     await fetchWeather(state.lat, state.lon, state.currentCity);
-    showToast(`已刷新：${state.currentCity} 微气象数据已同步`);
+
+    setTimeout(() => {
+      svgs.forEach(s => s.classList.remove("spin-anim"));
+      if (container) container.classList.remove("refresh-flash");
+    }, 800);
+
+    showToast(`整页刷新完成：${state.currentCity} 实况、逐小时及多模式数据已全部同步`);
   };
 
   if (dom.refreshBtn) {
@@ -384,29 +396,30 @@ async function fetchWeather(lat, lon, cityName) {
   showLoading(`正在向中国气象局 CMA (近期本土)、欧洲中心 ECMWF (全球最强) 及美国 GFS 调取 ${cityName} 分层会诊数据...`);
 
   try {
+    const ts = Date.now();
     // 1. 标准高精度实时微气象 (含实时 UV、能见度、气压、地表风速)
     const mainWeatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,uv_index,visibility`
       + `&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,visibility`
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max`
-      + `&timezone=auto&forecast_days=7`;
+      + `&timezone=auto&forecast_days=7&_nocache=${ts}`;
 
     // 2. 数值模型分层会诊序列 (CMA 本土近期高分 ✖️ ECMWF 欧洲最强 ✖️ NOAA GFS 全球预报)
     const ensembleUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code`
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`
       + `&models=cma_grapes_global,ecmwf_ifs025,gfs_seamless`
-      + `&timezone=auto&forecast_days=7`;
+      + `&timezone=auto&forecast_days=7&_nocache=${ts}`;
 
     // 3. 空气质量高精度监测 (PM2.5, PM10 等)
     const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}`
       + `&current=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi`
-      + `&hourly=pm2_5,pm10&timezone=auto`;
+      + `&hourly=pm2_5,pm10&timezone=auto&_nocache=${ts}`;
 
     const [mainRes, ensembleRes, aqiRes] = await Promise.all([
-      fetch(mainWeatherUrl),
-      fetch(ensembleUrl).catch(() => null),
-      fetch(aqiUrl).catch(() => null)
+      fetch(mainWeatherUrl, { cache: "no-store" }),
+      fetch(ensembleUrl, { cache: "no-store" }).catch(() => null),
+      fetch(aqiUrl, { cache: "no-store" }).catch(() => null)
     ]);
 
     if (!mainRes.ok) throw new Error("气象服务器请求失败");
@@ -1187,11 +1200,21 @@ function renderChart() {
 // ----------------- 逐小时滚动时间轴 -----------------
 function renderHourlyTimeline(w, curIdx) {
   const h = w.hourly;
+  const cur = w.current;
   const next24 = 24;
   const timeSlice = h.time.slice(curIdx, curIdx + next24);
-  const tempSlice = (h.temperature_2m_cma_grapes_global || h.temperature_2m_ecmwf_ifs025 || h.temperature_2m || []).slice(curIdx, curIdx + next24);
+  // 逐小时温度使用融合基准序列或高精度 ECMWF，与首屏实况保持完全一致
+  const tempSlice = (h.temperature_2m || h.temperature_2m_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
   const popSlice = (h.precipitation_probability_ecmwf_ifs025 || h.precipitation_probability || []).slice(curIdx, curIdx + next24);
-  const codeSlice = (h.weather_code_cma_grapes_global || h.weather_code_ecmwf_ifs025 || h.weather_code || []).slice(curIdx, curIdx + next24);
+  const codeSlice = (h.weather_code || h.weather_code_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
+
+  // 严格确保第一格「现在」与首屏天气焦点大卡的实测温度 Math.round(cur.temperature_2m) 和天气状况 100% 绝对一致！
+  if (tempSlice.length > 0 && cur && cur.temperature_2m !== undefined) {
+    tempSlice[0] = cur.temperature_2m;
+  }
+  if (codeSlice.length > 0 && cur && cur.weather_code !== undefined) {
+    codeSlice[0] = cur.weather_code;
+  }
 
   setHTML(dom.hourlyTimeline, timeSlice.map((t, i) => {
     const hour = parseInt(t.slice(11, 13), 10);

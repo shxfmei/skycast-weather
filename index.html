@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=3.0">
+  <link rel="stylesheet" href="style.css?v=3.2">
 </head>
 <body>
   <!-- 背景动态光晕与粒子画板 -->
@@ -29,7 +29,7 @@
     <div class="ambient-glow glow-2"></div>
   </div>
 
-  <div class="app-container">
+  <div class="app-container" id="appMainContainer">
     <!-- 顶栏：品牌与搜索定位 -->
     <header class="top-nav">
       <div class="brand">
@@ -52,11 +52,10 @@
             </svg>
             <span class="geo-text">定位</span>
           </button>
-          <button id="refreshBtn" title="刷新最新天气" class="icon-btn refresh-btn">
+          <button id="refreshBtn" title="刷新整页最新数据" class="icon-btn refresh-btn" aria-label="刷新整页最新数据">
             <svg class="refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
             </svg>
-            <span class="geo-text">刷新</span>
           </button>
           <div id="searchDropdown" class="search-dropdown hidden"></div>
         </div>
@@ -490,6 +489,6 @@
   </div>
 
   <div id="appToast" class="app-toast"></div>
-  <script src="app.js?v=3.1"></script>
+  <script src="app.js?v=3.2"></script>
 </body>
 </html>

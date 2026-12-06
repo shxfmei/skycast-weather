@@ -279,21 +279,30 @@ body {
 }
 
 .refresh-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.08);
   color: #e2e8f0;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
 .refresh-btn:hover {
-  background: rgba(56, 189, 248, 0.18);
+  background: rgba(56, 189, 248, 0.2);
   color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.35);
+  border-color: rgba(56, 189, 248, 0.4);
 }
 
 .refresh-svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 
@@ -304,6 +313,15 @@ body {
 @keyframes spinRotate {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+@keyframes contentFlash {
+  0% { opacity: 0.85; filter: brightness(1.08); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+.refresh-flash {
+  animation: contentFlash 0.45s ease-out;
 }
 
 /* 搜索下拉 */

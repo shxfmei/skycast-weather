@@ -1231,9 +1231,16 @@ body {
   margin-bottom: 16px;
 }
 
-@media (min-width: 680px) {
+@media (min-width: 620px) {
   .model-cards-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (min-width: 960px) {
+  .model-cards-grid {
+    grid-template-columns: repeat(3, 1fr);
     gap: 16px;
   }
 }
@@ -1260,13 +1267,20 @@ body {
   height: 3px;
 }
 
-.ecmwf-card::before { background: linear-gradient(90deg, #38bdf8, #2563eb); }
 .cma-card::before { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+.ecmwf-card::before { background: linear-gradient(90deg, #38bdf8, #2563eb); }
+.gfs-card::before { background: linear-gradient(90deg, #f59e0b, #ef4444); }
 
 .badge-cma {
   background: rgba(244, 63, 94, 0.15);
   color: #f43f5e;
   border-color: rgba(244, 63, 94, 0.3);
+}
+
+.badge-gfs {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.3);
 }
 
 .model-meta {

@@ -88,8 +88,8 @@
             <span class="coords-tag" id="coordsTag">--</span>
           </div>
           <div class="hero-header-right">
-            <span class="model-engine-badge" title="以 The Weather Channel 与苹果天气同源的欧洲中心 ECMWF 预报为核心基底">
-              <span class="engine-dot"></span>TWC 同源 ECMWF 底座
+            <span class="model-engine-badge" title="近期以中国气象局 CMA 为本土基底，中长期由欧洲中心 ECMWF (公认全球最强) 与美国 GFS 驱动">
+              <span class="engine-dot"></span>CMA 近期 ✖️ ECMWF & GFS 全球模式
             </span>
             <div class="update-time" id="updateTime">更新于 --:--</div>
           </div>
@@ -294,34 +294,61 @@
         </div>
       </section>
 
-      <!-- 6. 核心功能：中欧双权威气象大模型双轨会诊 (倒数第二) -->
+      <!-- 6. 核心功能：近期 CMA ✖️ 中长期 ECMWF & GFS 分层数值模式会诊 (倒数第二) -->
       <section class="section-card consultation-card">
         <div class="section-header">
           <div class="title-with-icon">
             <div class="icon-circle pulse">⚖️</div>
             <div>
-              <h2 class="section-title">中欧双权威模型双轨会诊 (Dual-Engine Consensus)</h2>
-              <p class="section-desc">全球综合第一 (ECMWF / TWC底座) ✖️ 中国气象局国家级数值系统 (CMA) 深度交叉比对：</p>
+              <h2 class="section-title">气象模式分层会诊 (Tiered Consensus Engine)</h2>
+              <p class="section-desc">近期本土 CMA 敏锐防对流 ✖️ 中长期全球数值模式双雄 (ECMWF & GFS) 深度验算：</p>
             </div>
           </div>
           <div class="consensus-status" id="consensusStatusBadge">
             <span class="status-indicator ready"></span>
-            <span id="consensusStatusText">双源高度一致：晴朗无雨</span>
+            <span id="consensusStatusText">多模式高度一致：晴朗无雨</span>
           </div>
         </div>
 
         <div class="model-cards-grid">
-          <!-- 欧洲中心模型 ECMWF (The Weather Channel / Apple 天气同款基底) -->
+          <!-- 1. 近期本土核心：中国气象局国家级模型 CMA GRAPES -->
+          <div class="model-card cma-card">
+            <div class="model-meta">
+              <div class="model-brand">
+                <span class="flag-icon">🇨🇳</span>
+                <div>
+                  <div class="model-name">CMA GRAPES</div>
+                  <div class="model-desc">中国气象局国家级系统 (近期本土高分网格)</div>
+                </div>
+              </div>
+              <span class="badge badge-cma">近期本土核心</span>
+            </div>
+            <div class="model-metrics">
+              <div class="m-metric">
+                <span class="m-lbl">近期小时雨量</span>
+                <span class="m-val highlight" id="cmaPrecipProb">-- mm</span>
+              </div>
+              <div class="m-metric">
+                <span class="m-lbl">模型预估气温</span>
+                <span class="m-val" id="cmaTemp">--°C</span>
+              </div>
+            </div>
+            <div class="model-opinion" id="cmaOpinion">
+              模型研判中...
+            </div>
+          </div>
+
+          <!-- 2. 中长期全球公认最强：欧洲中心模型 ECMWF IFS-025 -->
           <div class="model-card ecmwf-card">
             <div class="model-meta">
               <div class="model-brand">
                 <span class="flag-icon">🇪🇺</span>
                 <div>
                   <div class="model-name">ECMWF IFS-025</div>
-                  <div class="model-desc">欧洲中期天气中心 (The Weather Channel 核心同源)</div>
+                  <div class="model-desc">欧洲中期天气预报中心 (公认全球最强)</div>
                 </div>
               </div>
-              <span class="badge badge-primary">TWC 核心底座</span>
+              <span class="badge badge-primary">全球公认最强</span>
             </div>
             <div class="model-metrics">
               <div class="m-metric">
@@ -338,29 +365,29 @@
             </div>
           </div>
 
-          <!-- 中国气象局国家级模型 CMA GRAPES -->
-          <div class="model-card cma-card">
+          <!-- 3. 中长期全球预报系统：美国国家环境预测中心 NOAA GFS -->
+          <div class="model-card gfs-card">
             <div class="model-meta">
               <div class="model-brand">
-                <span class="flag-icon">🇨🇳</span>
+                <span class="flag-icon">🇺🇸</span>
                 <div>
-                  <div class="model-name">CMA GRAPES</div>
-                  <div class="model-desc">中国气象局国家级数值系统 (本土高分网格)</div>
+                  <div class="model-name">NOAA GFS</div>
+                  <div class="model-desc">美国国家环境预测中心 (全球预报系统)</div>
                 </div>
               </div>
-              <span class="badge badge-cma">国家气象中心</span>
+              <span class="badge badge-gfs">全球预报系统</span>
             </div>
             <div class="model-metrics">
               <div class="m-metric">
-                <span class="m-lbl">预测小时雨量</span>
-                <span class="m-val highlight" id="cmaPrecipProb">-- mm</span>
+                <span class="m-lbl">预测降水概率</span>
+                <span class="m-val highlight" id="gfsPrecipProb">--%</span>
               </div>
               <div class="m-metric">
                 <span class="m-lbl">模型预估气温</span>
-                <span class="m-val" id="cmaTemp">--°C</span>
+                <span class="m-val" id="gfsTemp">--°C</span>
               </div>
             </div>
-            <div class="model-opinion" id="cmaOpinion">
+            <div class="model-opinion" id="gfsOpinion">
               模型研判中...
             </div>
           </div>
@@ -370,8 +397,8 @@
         <div class="consultation-conclusion" id="consultationAdvice">
           <div class="conclusion-icon">💡</div>
           <div class="conclusion-content">
-            <div class="conclusion-heading">专家双轨会诊出行裁决：</div>
-            <p id="conclusionText">正在综合欧洲中心 ECMWF 与中国气象局 CMA 对未来 24 小时微气象进行交叉验算...</p>
+            <div class="conclusion-heading">分层模式会诊出行裁决：</div>
+            <p id="conclusionText">正在综合 CMA 近期本土对流网格与 ECMWF、GFS 全球数值模式进行交叉验算...</p>
           </div>
         </div>
       </section>
@@ -450,14 +477,15 @@
     <!-- 底部标识与数据源致谢 -->
     <footer class="app-footer">
       <div class="footer-models">
-        <span>双核心权威数据源：</span>
-        <span class="f-tag">ECMWF (欧洲中心 · The Weather Channel 同源底座)</span>
-        <span class="f-tag">CMA (中国气象局国家级数值预报中心)</span>
+        <span>权威气象数据系统：</span>
+        <span class="f-tag">近期本土：CMA (中国气象局国家级数值预报中心)</span>
+        <span class="f-tag">中长期全球最强：ECMWF (欧洲中期天气预报中心 · 公认全球最强)</span>
+        <span class="f-tag">全球数值系统：NOAA GFS (美国国家环境预测中心)</span>
       </div>
-      <p class="footer-copy">SkyCast Pro · 针对传统天气“预报老是不准”痛点打造 · ECMWF (TWC底座) ✖️ CMA 双轨交叉会诊</p>
+      <p class="footer-copy">SkyCast Pro · 近期 CMA 本土高分网格 ✖️ 中长期全球双雄 (ECMWF & GFS) 分层数值会诊</p>
     </footer>
   </div>
 
-  <script src="app.js?v=2.2"></script>
+  <script src="app.js?v=2.3"></script>
 </body>
 </html>

@@ -52,6 +52,12 @@
             </svg>
             <span class="geo-text">定位</span>
           </button>
+          <button id="refreshBtn" title="刷新最新天气" class="icon-btn refresh-btn">
+            <svg class="refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span class="geo-text">刷新</span>
+          </button>
           <div id="searchDropdown" class="search-dropdown hidden"></div>
         </div>
 
@@ -88,7 +94,12 @@
             <span class="coords-tag" id="coordsTag">--</span>
           </div>
           <div class="hero-header-right">
-            <div class="update-time" id="updateTime">更新于 --:--</div>
+            <button id="heroRefreshBtn" class="hero-refresh-pill" title="点击立即刷新当前天气">
+              <svg class="refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+              <span id="updateTime">更新于 --:--</span>
+            </button>
           </div>
         </div>
 
@@ -484,6 +495,6 @@
   </div>
 
   <div id="appToast" class="app-toast"></div>
-  <script src="app.js?v=2.4"></script>
+  <script src="app.js?v=2.5"></script>
 </body>
 </html>

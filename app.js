@@ -50,6 +50,8 @@ function parseWmoCode(code) {
 const dom = {
   citySearch: document.getElementById("citySearch"),
   geoBtn: document.getElementById("geoBtn"),
+  refreshBtn: document.getElementById("refreshBtn"),
+  heroRefreshBtn: document.getElementById("heroRefreshBtn"),
   searchDropdown: document.getElementById("searchDropdown"),
   loadingOverlay: document.getElementById("loadingOverlay"),
   loadingText: document.getElementById("loadingText"),
@@ -155,6 +157,24 @@ function bindEvents() {
   dom.geoBtn.addEventListener("click", () => {
     locateUser(true);
   });
+
+  // 刷新天气按钮事件 (搜索栏按钮 + 焦点卡更新胶囊双触发)
+  const handleRefresh = async () => {
+    const svgs = document.querySelectorAll(".refresh-svg");
+    svgs.forEach(s => s.classList.add("spin-anim"));
+    setTimeout(() => svgs.forEach(s => s.classList.remove("spin-anim")), 800);
+
+    showToast(`正在刷新 ${state.currentCity} 最新天气数据...`);
+    await fetchWeather(state.lat, state.lon, state.currentCity);
+    showToast(`已刷新：${state.currentCity} 微气象数据已同步`);
+  };
+
+  if (dom.refreshBtn) {
+    dom.refreshBtn.addEventListener("click", handleRefresh);
+  }
+  if (dom.heroRefreshBtn) {
+    dom.heroRefreshBtn.addEventListener("click", handleRefresh);
+  }
 
   // 搜索框输入防抖
   let searchTimer = null;

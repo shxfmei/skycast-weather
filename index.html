@@ -115,7 +115,7 @@
               <div class="glance-bar"><div class="glance-fill" id="precipProbBar" style="width: 0%"></div></div>
             </div>
             <div class="glance-item">
-              <div class="glance-label">空气质量 (AQI)</div>
+              <div class="glance-label">空气质量 (国标 AQI)</div>
               <div class="glance-val" id="aqiSummary">--</div>
               <div class="glance-tag aqi-good" id="aqiTag">优</div>
             </div>
@@ -126,32 +126,14 @@
             </div>
             <div class="glance-item">
               <div class="glance-label">紫外线指数 (UV)</div>
-              <div class="glance-val" id="currentUvVal">0</div>
+              <div class="glance-val" id="currentUvVal">0.0</div>
               <div class="glance-sub" id="currentUvSub">弱 (安全)</div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 2. 图表可视化区：多模型逐小时概率曲线 -->
-      <section class="section-card chart-card">
-        <div class="chart-header">
-          <div class="chart-header-text">
-            <h3 class="chart-title">未来 24 小时微气象变化曲线</h3>
-            <p class="chart-subtitle">切换查看多模型降雨概率重叠度，识别突然变天的时间窗口</p>
-          </div>
-          <div class="chart-tabs">
-            <button class="tab-btn active" data-chart="precip">降雨概率</button>
-            <button class="tab-btn" data-chart="temp">温度走势</button>
-            <button class="tab-btn" data-chart="rainSum">降水量</button>
-          </div>
-        </div>
-        <div class="canvas-wrapper">
-          <canvas id="weatherChart"></canvas>
-        </div>
-      </section>
-
-      <!-- 3. 逐小时滚动天气滑块 -->
+      <!-- 2. 逐小时滚动天气滑块 (紧随焦点大卡) -->
       <section class="section-card hourly-card">
         <div class="section-subhead">
           <span>逐小时预报明细</span>
@@ -162,28 +144,100 @@
         </div>
       </section>
 
-      <!-- 4. 核心气象指标仪表盘 -->
+      <!-- 3. 未来 7 天微气候趋势 (紧随小时预报) -->
+      <section class="section-card daily-card">
+        <h3 class="section-title mb-16">未来 7 天微气候趋势</h3>
+        <div class="daily-list" id="dailyList">
+          <!-- JS 动态渲染 7 天列表 -->
+        </div>
+      </section>
+
+      <!-- 4. iPhone 风格精细气象指标仪表盘 (含日出日落弧线与能见度) -->
       <section class="section-card metrics-card">
         <h3 class="section-title mb-16">微气象精细指标监测</h3>
-        <div class="metrics-grid">
-          <!-- 第一排：能见度、日出时间、日落时间 -->
-          <div class="metric-box">
-            <div class="metric-label">能见度</div>
-            <div class="metric-value" id="boxVisibility">-- km</div>
-            <div class="metric-sub" id="boxVisibilitySub">视线清晰</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">日出时间</div>
-            <div class="metric-value" id="boxSunrise">--:--</div>
-            <div class="metric-sub">晨曦始发</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">日落时间</div>
-            <div class="metric-value" id="boxSunset">--:--</div>
-            <div class="metric-sub">夜幕降临</div>
+        
+        <!-- iPhone 原生双组件：日落日出轨迹图 + 能见度 -->
+        <div class="iphone-widget-row">
+          <!-- iPhone 风格日出日落卡片 -->
+          <div class="iphone-widget-card sun-widget">
+            <div class="widget-header">
+              <span class="widget-icon">🌅</span>
+              <span class="widget-title" id="sunWidgetTitle">日落</span>
+            </div>
+            <div class="sun-widget-main">
+              <div class="sun-primary-time" id="sunPrimaryTime">16:51</div>
+              <div class="sun-primary-desc" id="sunPrimaryDesc">距离日落还有 --</div>
+            </div>
+            <!-- 太阳天顶运动弧线与地平线 SVG 轨迹图 -->
+            <div class="sun-arc-wrapper">
+              <svg class="sun-arc-svg" viewBox="0 0 300 95" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="sunDayGlow" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.22"/>
+                    <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.0"/>
+                  </linearGradient>
+                  <linearGradient id="sunCurveGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#f59e0b"/>
+                    <stop offset="50%" stop-color="#fbbf24"/>
+                    <stop offset="100%" stop-color="#f97316"/>
+                  </linearGradient>
+                </defs>
+                <!-- 地平线上方白天柔光填充 -->
+                <path id="sunGlowPath" d="M 25 72 Q 150 12 275 72 Z" fill="url(#sunDayGlow)"></path>
+                <!-- 太阳运动轨迹弧线 (平滑抛物线) -->
+                <path d="M 25 72 Q 150 12 275 72" fill="none" stroke="url(#sunCurveGrad)" stroke-width="3" stroke-linecap="round"></path>
+                <!-- 地平线 (虚线) -->
+                <line x1="12" y1="72" x2="288" y2="72" stroke="rgba(255, 255, 255, 0.22)" stroke-width="1.5" stroke-dasharray="4,4"></line>
+                <!-- 太阳发光圆球 (由 JS 根据当前时间动态移动) -->
+                <circle id="sunGlowHalo" cx="150" cy="42" r="13" fill="rgba(251, 191, 36, 0.35)"></circle>
+                <circle id="sunDot" cx="150" cy="42" r="6" fill="#fbbf24" stroke="#ffffff" stroke-width="2"></circle>
+              </svg>
+            </div>
+            <div class="sun-widget-footer">
+              <div class="sun-time-node">
+                <span class="node-label">日出</span>
+                <span class="node-val" id="boxSunrise">--:--</span>
+              </div>
+              <div class="sun-daylight-info" id="sunDaylightInfo">日照 --</div>
+              <div class="sun-time-node right">
+                <span class="node-label">日落</span>
+                <span class="node-val" id="boxSunset">--:--</span>
+              </div>
+            </div>
           </div>
 
-          <!-- 第二排：体感温差、风向与风速、空气质量 -->
+          <!-- iPhone 风格能见度卡片 -->
+          <div class="iphone-widget-card visibility-widget">
+            <div class="widget-header">
+              <span class="widget-icon">👁️</span>
+              <span class="widget-title">能见度</span>
+            </div>
+            <div class="visibility-main">
+              <div class="visibility-number-row">
+                <span class="visibility-val" id="boxVisibility">--</span>
+                <span class="visibility-unit">km</span>
+              </div>
+              <div class="visibility-badge" id="boxVisibilityBadge">良好</div>
+            </div>
+            <!-- 能见度彩色标尺 (Apple 风格) -->
+            <div class="visibility-gauge-wrapper">
+              <div class="visibility-gauge-bar">
+                <div class="gauge-pin" id="visibilityPin" style="left: 70%;"></div>
+              </div>
+              <div class="gauge-labels">
+                <span>0 km (轻雾)</span>
+                <span>10 km</span>
+                <span>25+ km (极佳)</span>
+              </div>
+            </div>
+            <div class="visibility-desc" id="boxVisibilityDesc">
+              正在获取视线通透度数据...
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 格微气象细节指标网格 -->
+        <div class="metrics-grid">
           <div class="metric-box">
             <div class="metric-label">体感温差</div>
             <div class="metric-value" id="boxApparentDiff">--°C</div>
@@ -195,12 +249,10 @@
             <div class="metric-sub" id="boxWindDir">--风向</div>
           </div>
           <div class="metric-box">
-            <div class="metric-label">空气质量 (US AQI)</div>
+            <div class="metric-label">空气质量 (国标 AQI)</div>
             <div class="metric-value" id="boxAqiVal">--</div>
             <div class="metric-sub" id="boxAqiDesc">--</div>
           </div>
-
-          <!-- 第三排：PM2.5、紫外线指数、地面气压 -->
           <div class="metric-box">
             <div class="metric-label">PM2.5 细颗粒物</div>
             <div class="metric-value" id="boxPm25">-- μg/m³</div>
@@ -219,11 +271,21 @@
         </div>
       </section>
 
-      <!-- 5. 未来 7 天趋势对比 -->
-      <section class="section-card daily-card">
-        <h3 class="section-title mb-16">未来 7 天微气候趋势</h3>
-        <div class="daily-list" id="dailyList">
-          <!-- JS 动态渲染 7 天列表 -->
+      <!-- 5. 动态微气候推演引擎：多模型逐小时概率曲线 (Chart.js) -->
+      <section class="section-card chart-card">
+        <div class="chart-header">
+          <div class="chart-header-text">
+            <h3 class="chart-title">未来 24 小时微气象变化曲线</h3>
+            <p class="chart-subtitle">切换查看多模型降雨概率重叠度，识别突然变天的时间窗口</p>
+          </div>
+          <div class="chart-tabs">
+            <button class="tab-btn active" data-chart="precip">降雨概率</button>
+            <button class="tab-btn" data-chart="temp">温度走势</button>
+            <button class="tab-btn" data-chart="rainSum">降水量</button>
+          </div>
+        </div>
+        <div class="canvas-wrapper">
+          <canvas id="weatherChart"></canvas>
         </div>
       </section>
 

@@ -812,12 +812,27 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-height: 16px;
+  justify-content: center;
 }
 
 .hour-pop-text {
   font-size: 11px;
-  color: var(--accent-cyan);
+  color: #64748b;
   font-weight: 600;
+}
+
+.hour-pop-text.has-rain {
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+
+.hour-pop-text.is-current {
+  color: #38bdf8;
+  font-size: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 /* ================= 4. iPhone 原生双卡 (日落日出 & 能见度) ================= */

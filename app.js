@@ -668,9 +668,9 @@ function updateUI() {
   setText(dom.tempMin, `${todayMin}°`);
   setText(dom.apparentTemp, `${curFeels}°`);
 
-  // 速报小格：降水概率
-  setText(dom.currentPrecipProb, `${curPop}%`);
-  if (dom.precipProbBar) dom.precipProbBar.style.width = `${Math.min(100, Math.max(0, curPop))}%`;
+  // 速报小格：降水概率 (低于 20% 为气象无雨区间，避免 2%~5% 统计噪声造成用户误解)
+  setText(dom.currentPrecipProb, curPop >= 20 ? `${curPop}%` : "0% (无雨)");
+  if (dom.precipProbBar) dom.precipProbBar.style.width = `${curPop >= 20 ? Math.min(100, curPop) : 0}%`;
 
   // 空气质量 (国标 AQI 与 PM2.5)
   state.chinaAqi = chinaAqi;
@@ -1270,7 +1270,7 @@ function renderChart() {
   window.appChart = state.chartInstance;
 }
 
-// ----------------- 逐小时滚动时间轴 -----------------
+// ----------------- 逐小时滚动时间轴 (iPhone 原生交互规范) -----------------
 function renderHourlyTimeline(curTemp, weatherCond) {
   const qw = state.qweather;
   const qwHourly = qw?.hourly || [];
@@ -1285,13 +1285,32 @@ function renderHourlyTimeline(curTemp, weatherCond) {
       const pop = parseInt(item.pop || 0, 10);
       const isNowCls = i === 0 ? "is-now" : "";
 
+      // 遵循 iPhone 天气逻辑：
+      // 1.「现在」是当下物理实况（绝不显示模棱两可的 3% 预测，当下下没下雨看窗外即可）；
+      // 2. 未来的时间，只有当有效降雨概率 >= 20% 时才高亮标出百分比，过滤 2%~5% 统计噪声。
+      let popText = "";
+      let popClass = "";
+      if (i === 0) {
+        const isRaining = (parseFloat(qw?.now?.precip || 0) > 0) || (cond.label && cond.label.includes("雨"));
+        popText = isRaining ? "降雨中" : "实况";
+        popClass = isRaining ? "has-rain" : "is-current";
+      } else {
+        if (pop >= 20) {
+          popText = `${pop}%`;
+          popClass = "has-rain";
+        } else {
+          popText = "";
+          popClass = "";
+        }
+      }
+
       return `
         <div class="hour-item ${isNowCls}">
           <span class="hour-time">${timeLabel}</span>
           <span class="hour-icon">${cond.icon}</span>
           <span class="hour-temp">${temp}°</span>
           <div class="hour-pop-box">
-            <span class="hour-pop-text">${pop > 0 ? `${pop}%` : '晴'}</span>
+            <span class="hour-pop-text ${popClass}">${popText}</span>
           </div>
         </div>
       `;
@@ -1320,13 +1339,23 @@ function renderHourlyTimeline(curTemp, weatherCond) {
     const weather = parseWmoCode(codeSlice[i] !== undefined ? codeSlice[i] : 0);
     const isNowCls = i === 0 ? "is-now" : "";
 
+    let popText = "";
+    let popClass = "";
+    if (i === 0) {
+      popText = "实况";
+      popClass = "is-current";
+    } else if (pop >= 20) {
+      popText = `${pop}%`;
+      popClass = "has-rain";
+    }
+
     return `
       <div class="hour-item ${isNowCls}">
         <span class="hour-time">${timeLabel}</span>
         <span class="hour-icon">${weather.icon}</span>
         <span class="hour-temp">${temp}°</span>
         <div class="hour-pop-box">
-          <span class="hour-pop-text">${pop > 0 ? `${pop}%` : '晴'}</span>
+          <span class="hour-pop-text ${popClass}">${popText}</span>
         </div>
       </div>
     `;

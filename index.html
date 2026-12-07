@@ -296,14 +296,14 @@
         </div>
       </section>
 
-      <!-- 6. 核心功能：近期 CMA ✖️ 中长期 ECMWF & GFS 分层数值模式会诊 (倒数第二) -->
+      <!-- 6. 核心功能：和风天气 (iPhone 同款地面站) ✖️ 中长期 ECMWF & GFS 分层数值模式会诊 (倒数第二) -->
       <section class="section-card consultation-card">
         <div class="section-header">
           <div class="title-with-icon">
             <div class="icon-circle pulse">⚖️</div>
             <div>
               <h2 class="section-title">气象模式分层会诊 (Tiered Consensus Engine)</h2>
-              <p class="section-desc">近期本土 CMA 敏锐防对流 ✖️ 中长期全球数值模式双雄 (ECMWF & GFS) 深度验算：</p>
+              <p class="section-desc">和风天气 (iPhone 同款实测地面站) ✖️ 全球数值模式双雄 (ECMWF & GFS) 深度交叉会诊：</p>
             </div>
           </div>
           <div class="consensus-status" id="consensusStatusBadge">
@@ -313,30 +313,30 @@
         </div>
 
         <div class="model-cards-grid">
-          <!-- 1. 近期本土核心：中国气象局国家级模型 CMA GRAPES -->
-          <div class="model-card cma-card">
+          <!-- 1. 近期本土核心：和风天气 QWeather (iPhone 官方数据源 · CMA 真实地面站) -->
+          <div class="model-card qw-card cma-card">
             <div class="model-meta">
               <div class="model-brand">
-                <span class="flag-icon">🇨🇳</span>
+                <span class="flag-icon">🍎</span>
                 <div>
-                  <div class="model-name">CMA GRAPES</div>
-                  <div class="model-desc">中国气象局国家级系统 (近期本土高分网格)</div>
+                  <div class="model-name">和风天气 QWeather</div>
+                  <div class="model-desc">iPhone 同源基底 · 本土地面物理观测站</div>
                 </div>
               </div>
-              <span class="badge badge-cma">近期本土核心</span>
+              <span class="badge badge-qw">iPhone 实况核心</span>
             </div>
             <div class="model-metrics">
               <div class="m-metric">
-                <span class="m-lbl">近期小时雨量</span>
-                <span class="m-val highlight" id="cmaPrecipProb">-- mm</span>
+                <span class="m-lbl">实测物理气温</span>
+                <span class="m-val highlight" id="cmaTemp">--°C</span>
               </div>
               <div class="m-metric">
-                <span class="m-lbl">模型预估气温</span>
-                <span class="m-val" id="cmaTemp">--°C</span>
+                <span class="m-lbl">短临分钟降水</span>
+                <span class="m-val" id="cmaPrecipProb">无降水</span>
               </div>
             </div>
             <div class="model-opinion" id="cmaOpinion">
-              模型研判中...
+              和风地面基站与多普勒雷达正在同步...
             </div>
           </div>
 
@@ -480,15 +480,15 @@
     <footer class="app-footer">
       <div class="footer-models">
         <span>权威气象数据系统：</span>
-        <span class="f-tag">近期本土：CMA (中国气象局国家级数值预报中心)</span>
-        <span class="f-tag">中长期全球最强：ECMWF (欧洲中期天气预报中心 · 公认全球最强)</span>
+        <span class="f-tag">地面实况：和风天气 QWeather (iPhone 同源地面物理观测站)</span>
+        <span class="f-tag">中长期全球最强：ECMWF (欧洲中期天气预报中心 · IFS-025)</span>
         <span class="f-tag">全球数值系统：NOAA GFS (美国国家环境预测中心)</span>
       </div>
-      <p class="footer-copy">SkyCast Pro · 近期 CMA 本土高分网格 ✖️ 中长期全球双雄 (ECMWF & GFS) 分层数值会诊</p>
+      <p class="footer-copy">SkyCast Pro · 和风天气 iPhone 同源物理实况 ✖️ 全球双雄 (ECMWF & GFS) 分层数值会诊</p>
     </footer>
   </div>
 
   <div id="appToast" class="app-toast"></div>
-  <script src="app.js?v=3.2"></script>
+  <script src="app.js?v=4.0"></script>
 </body>
 </html>

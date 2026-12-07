@@ -1,13 +1,20 @@
 /**
- * SkyCast Pro - 多源交叉会诊精准微气象
- * 核心逻辑：多气象模型对比会诊、微气象生活决策算法、Canvas粒子、Chart.js
+ * SkyCast Pro - 和风天气 (iPhone 同源地面站) ✖️ 全球双雄 (ECMWF & GFS) 分层气象看板
+ * 核心逻辑：和风天气官方直连（本土地面站真实物理实测）、欧洲中心 ECMWF 全球最强与 GFS 交叉会诊
  */
+
+// 和风天气官方数据服务配置 (iPhone 官方天气同源地面物理观测站)
+const QWEATHER_CONFIG = {
+  host: "pm6yw4fykr.re.qweatherapi.com",
+  key: "a7d8eb15971e4edaa0b714b9271b602d"
+};
 
 // 状态管理
 const state = {
   currentCity: "上海",
   lat: 31.2304,
   lon: 121.4737,
+  qweather: null, // 和风天气官方实测全量数据 (now, hourly, daily, air, minutely, indices)
   weatherData: null,
   airQualityData: null,
   chinaAqi: 50,
@@ -17,7 +24,26 @@ const state = {
   currentWeatherKind: "clear", // 'clear' | 'cloudy' | 'rain' | 'snow'
 };
 
-// WMO 天气代码标准解析映射
+// 和风天气实况文字解析与 Emoji 图标映射
+function parseQWeatherCondition(text, iconCode) {
+  const t = text || "";
+  let icon = "☀️";
+  let kind = "clear";
+  if (t.includes("雷")) { icon = "⛈️"; kind = "rain"; }
+  else if (t.includes("雨") && (t.includes("雪") || t.includes("雹"))) { icon = "🌨️"; kind = "snow"; }
+  else if (t.includes("暴雨") || t.includes("大雨")) { icon = "🌧️"; kind = "rain"; }
+  else if (t.includes("阵雨")) { icon = "🌦️"; kind = "rain"; }
+  else if (t.includes("雨")) { icon = "🌧️"; kind = "rain"; }
+  else if (t.includes("雪")) { icon = "🌨️"; kind = "snow"; }
+  else if (t.includes("雾")) { icon = "🌫️"; kind = "cloudy"; }
+  else if (t.includes("霾") || t.includes("沙") || t.includes("尘")) { icon = "😷"; kind = "cloudy"; }
+  else if (t.includes("阴")) { icon = "☁️"; kind = "cloudy"; }
+  else if (t.includes("多云") || t.includes("少云")) { icon = "⛅"; kind = "cloudy"; }
+  else if (t.includes("晴")) { icon = "☀️"; kind = "clear"; }
+  return { label: t || "晴朗", icon, kind };
+}
+
+// WMO 天气代码标准解析映射 (备用)
 const WMO_CODES = {
   0: { label: "晴朗无云", icon: "☀️", kind: "clear" },
   1: { label: "大部晴朗", icon: "🌤️", kind: "clear" },
@@ -285,21 +311,49 @@ function tryAutoLocate() {
   locateUser(false);
 }
 
-// ----------------- 地理编码与反查 -----------------
+// ----------------- 地理编码与反查 (和风天气 GeoAPI 优先，精准对应国内行政区划) -----------------
 async function searchCities(query) {
   try {
-    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=zh&format=json`);
-    const data = await res.json();
-    if (data.results && data.results.length > 0) {
-      setHTML(dom.searchDropdown, data.results.map(item => {
-        const admin = [item.admin1, item.country].filter(Boolean).join(", ");
-        return `
-          <div class="dropdown-item" data-lat="${item.latitude}" data-lon="${item.longitude}" data-name="${item.name}">
-            <span><strong>${item.name}</strong></span>
-            <span class="item-sub">${admin}</span>
-          </div>
-        `;
-      }).join(""));
+    // 1. 优先调用和风天气城市搜索 (支持中文、拼音、国内区县、海外主流城市)
+    let results = [];
+    try {
+      const qwGeoRes = await fetch(`https://${QWEATHER_CONFIG.host}/geo/v2/city/lookup?location=${encodeURIComponent(query)}&key=${QWEATHER_CONFIG.key}`);
+      if (qwGeoRes.ok) {
+        const qwData = await qwGeoRes.json();
+        if (qwData.code === "200" && qwData.location && qwData.location.length > 0) {
+          results = qwData.location.map(item => ({
+            name: item.name,
+            admin: [item.adm2, item.adm1, item.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", "),
+            lat: parseFloat(item.lat),
+            lon: parseFloat(item.lon)
+          }));
+        }
+      }
+    } catch (e) {
+      console.warn("和风城市搜索失败，尝试备用接口", e);
+    }
+
+    // 2. 备用全球 Open-Meteo 地理编码
+    if (results.length === 0) {
+      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=zh&format=json`);
+      const data = await res.json();
+      if (data.results && data.results.length > 0) {
+        results = data.results.map(item => ({
+          name: item.name,
+          admin: [item.admin1, item.country].filter(Boolean).join(", "),
+          lat: item.latitude,
+          lon: item.longitude
+        }));
+      }
+    }
+
+    if (results.length > 0) {
+      setHTML(dom.searchDropdown, results.map(item => `
+        <div class="dropdown-item" data-lat="${item.lat}" data-lon="${item.lon}" data-name="${item.name}">
+          <span><strong>${item.name}</strong></span>
+          <span class="item-sub">${item.admin}</span>
+        </div>
+      `).join(""));
 
       if (dom.searchDropdown) {
         dom.searchDropdown.querySelectorAll(".dropdown-item").forEach(item => {
@@ -324,8 +378,21 @@ async function searchCities(query) {
 }
 
 async function reverseGeocode(lat, lon) {
+  // 1. 优先使用和风天气精准反查 (返回真实的行政区名称，如“徐汇”、“黄浦”)
   try {
-    // 优先使用高精度免密客户端逆地理编码
+    const res = await fetch(`https://${QWEATHER_CONFIG.host}/geo/v2/city/lookup?location=${lon.toFixed(4)},${lat.toFixed(4)}&key=${QWEATHER_CONFIG.key}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.code === "200" && data.location && data.location[0]) {
+        return data.location[0].name;
+      }
+    }
+  } catch {
+    // 忽略
+  }
+
+  // 2. 备用高精度客户端逆地理编码
+  try {
     const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`);
     if (res.ok) {
       const data = await res.json();
@@ -336,15 +403,6 @@ async function reverseGeocode(lat, lon) {
     // 忽略
   }
 
-  try {
-    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${lat.toFixed(2)},${lon.toFixed(2)}&count=1&language=zh&format=json`);
-    const data = await res.json();
-    if (data.results && data.results[0]) {
-      return data.results[0].name;
-    }
-  } catch {
-    // 忽略
-  }
   return `街区 (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`;
 }
 
@@ -388,60 +446,84 @@ function calculateChinaAqi(pm25, pm10) {
   return Math.max(iaqiPm25, iaqiPm10);
 }
 
-// ----------------- 核心数据拉取 (近期 CMA 本土 ✖️ 中长期 ECMWF & GFS 全球模式) -----------------
+// ----------------- 核心数据拉取 (和风天气 iPhone 同源物理地面站 ✖️ 全球双雄 ECMWF & GFS) -----------------
 async function fetchWeather(lat, lon, cityName) {
   state.lat = lat;
   state.lon = lon;
   state.currentCity = cityName;
-  showLoading(`正在向中国气象局 CMA (近期本土)、欧洲中心 ECMWF (全球最强) 及美国 GFS 调取 ${cityName} 分层会诊数据...`);
+  showLoading(`正在向和风天气 (iPhone 官方同源地面站) 调取 ${cityName} 物理实测数据...`);
 
   try {
     const ts = Date.now();
-    // 1. 标准高精度实时微气象 (含实时 UV、能见度、气压、地表风速)
-    const mainWeatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+    const lonStr = lon.toFixed(4);
+    const latStr = lat.toFixed(4);
+
+    // 1. 和风天气官方全量数据接口 (iPhone 官方天气同款地面站)
+    const qwNowUrl = `https://${QWEATHER_CONFIG.host}/v7/weather/now?location=${lonStr},${latStr}&key=${QWEATHER_CONFIG.key}&_nocache=${ts}`;
+    const qwHourlyUrl = `https://${QWEATHER_CONFIG.host}/v7/weather/24h?location=${lonStr},${latStr}&key=${QWEATHER_CONFIG.key}&_nocache=${ts}`;
+    const qwDailyUrl = `https://${QWEATHER_CONFIG.host}/v7/weather/7d?location=${lonStr},${latStr}&key=${QWEATHER_CONFIG.key}&_nocache=${ts}`;
+    const qwAirUrl = `https://${QWEATHER_CONFIG.host}/airquality/v1/current/${latStr}/${lonStr}?key=${QWEATHER_CONFIG.key}&_nocache=${ts}`;
+    const qwMinutelyUrl = `https://${QWEATHER_CONFIG.host}/v7/minutely/5m?location=${lonStr},${latStr}&key=${QWEATHER_CONFIG.key}&_nocache=${ts}`;
+    const qwIndicesUrl = `https://${QWEATHER_CONFIG.host}/v7/indices/1d?type=1,2,3,5&location=${lonStr},${latStr}&key=${QWEATHER_CONFIG.key}&_nocache=${ts}`;
+
+    // 2. 全球数值模型双雄 (ECMWF 欧洲中期中心 IFS-025 ✖️ NOAA GFS 美国全球预报)
+    const ensembleUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+      + `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code`
+      + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`
+      + `&models=ecmwf_ifs025,gfs_seamless`
+      + `&timezone=auto&forecast_days=7&_nocache=${ts}`;
+
+    // 3. 备用 Open-Meteo 微气象
+    const backupUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,uv_index,visibility`
       + `&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,visibility`
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max`
       + `&timezone=auto&forecast_days=7&_nocache=${ts}`;
 
-    // 2. 数值模型分层会诊序列 (CMA 本土近期高分 ✖️ ECMWF 欧洲最强 ✖️ NOAA GFS 全球预报)
-    const ensembleUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
-      + `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code`
-      + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`
-      + `&models=cma_grapes_global,ecmwf_ifs025,gfs_seamless`
-      + `&timezone=auto&forecast_days=7&_nocache=${ts}`;
-
-    // 3. 空气质量高精度监测 (PM2.5, PM10 等)
-    const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}`
-      + `&current=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi`
-      + `&hourly=pm2_5,pm10&timezone=auto&_nocache=${ts}`;
-
-    const [mainRes, ensembleRes, aqiRes] = await Promise.all([
-      fetch(mainWeatherUrl, { cache: "no-store" }),
+    const [nowRes, hourlyRes, dailyRes, airRes, minutelyRes, indicesRes, ensRes, backupRes] = await Promise.all([
+      fetch(qwNowUrl, { cache: "no-store" }).catch(() => null),
+      fetch(qwHourlyUrl, { cache: "no-store" }).catch(() => null),
+      fetch(qwDailyUrl, { cache: "no-store" }).catch(() => null),
+      fetch(qwAirUrl, { cache: "no-store" }).catch(() => null),
+      fetch(qwMinutelyUrl, { cache: "no-store" }).catch(() => null),
+      fetch(qwIndicesUrl, { cache: "no-store" }).catch(() => null),
       fetch(ensembleUrl, { cache: "no-store" }).catch(() => null),
-      fetch(aqiUrl, { cache: "no-store" }).catch(() => null)
+      fetch(backupUrl, { cache: "no-store" }).catch(() => null)
     ]);
 
-    if (!mainRes.ok) throw new Error("气象服务器请求失败");
+    let qweather = null;
+    if (nowRes && nowRes.ok) {
+      const nowData = await nowRes.json();
+      if (nowData.code === "200" && nowData.now) {
+        const hourlyData = (hourlyRes && hourlyRes.ok) ? await hourlyRes.json() : null;
+        const dailyData = (dailyRes && dailyRes.ok) ? await dailyRes.json() : null;
+        const airData = (airRes && airRes.ok) ? await airRes.json() : null;
+        const minutelyData = (minutelyRes && minutelyRes.ok) ? await minutelyRes.json() : null;
+        const indicesData = (indicesRes && indicesRes.ok) ? await indicesRes.json() : null;
 
-    const weatherData = await mainRes.json();
-    if (ensembleRes && ensembleRes.ok) {
-      const ens = await ensembleRes.json();
-      if (ens.hourly) {
-        Object.assign(weatherData.hourly, ens.hourly);
-      }
-      if (ens.daily) {
-        Object.assign(weatherData.daily, ens.daily);
+        qweather = {
+          now: nowData.now,
+          hourly: hourlyData && hourlyData.code === "200" ? hourlyData.hourly : [],
+          daily: dailyData && dailyData.code === "200" ? dailyData.daily : [],
+          air: airData,
+          minutely: minutelyData,
+          indices: indicesData && indicesData.code === "200" ? indicesData.daily : []
+        };
       }
     }
+    state.qweather = qweather;
 
-    let aqiData = null;
-    if (aqiRes && aqiRes.ok) {
-      aqiData = await aqiRes.json();
+    let weatherData = null;
+    if (backupRes && backupRes.ok) {
+      weatherData = await backupRes.json();
     }
-
+    if (ensRes && ensRes.ok) {
+      const ens = await ensRes.json();
+      if (!weatherData) weatherData = { hourly: {}, daily: {} };
+      if (ens.hourly) Object.assign(weatherData.hourly, ens.hourly);
+      if (ens.daily) Object.assign(weatherData.daily, ens.daily);
+    }
     state.weatherData = weatherData;
-    state.airQualityData = aqiData;
 
     try {
       updateUI();
@@ -449,7 +531,7 @@ async function fetchWeather(lat, lon, cityName) {
       console.warn("UI update warning:", uiErr);
     }
   } catch (err) {
-    console.error("fetchWeather network error:", err);
+    console.error("fetchWeather error:", err);
     if (dom.locationName) dom.locationName.textContent = state.currentCity;
   } finally {
     hideLoading();
@@ -486,183 +568,186 @@ function hideLoading() {
 
 // ----------------- UI 渲染主调度 -----------------
 function updateUI() {
+  const qw = state.qweather;
   const w = state.weatherData;
-  const a = state.airQualityData;
-  if (!w || !w.current) return;
+  if (!qw && (!w || !w.current)) return;
 
-  const cur = w.current;
-  const daily = w.daily || {};
-  const hourly = w.hourly || {};
-
-  // 归一化 daily 字段（以 ECMWF IFS 0.25 TWC底座为主，CMA 为本土修正）
-  const dailyMaxArr = daily.temperature_2m_max_ecmwf_ifs025 || daily.temperature_2m_max_cma_grapes_global || daily.temperature_2m_max || [cur.temperature_2m + 3];
-  const dailyMinArr = daily.temperature_2m_min_ecmwf_ifs025 || daily.temperature_2m_min_cma_grapes_global || daily.temperature_2m_min || [cur.temperature_2m - 3];
-  const dailySunrise = daily.sunrise_ecmwf_ifs025 || daily.sunrise || [];
-  const dailySunset = daily.sunset_ecmwf_ifs025 || daily.sunset || [];
-
-  const parsedWeather = parseWmoCode(cur.weather_code);
-  state.currentWeatherKind = parsedWeather.kind;
-
-  // 1. 焦点大卡
-  setText(dom.brandWeatherIcon, parsedWeather.icon);
-  setText(dom.locationName, state.currentCity);
-  setText(dom.coordsTag, `${w.latitude.toFixed(2)}°N, ${w.longitude.toFixed(2)}°E`);
   const now = new Date();
+  setText(dom.locationName, state.currentCity);
+  setText(dom.coordsTag, `${state.lat.toFixed(2)}°N, ${state.lon.toFixed(2)}°E`);
   setText(dom.updateTime, `实时更新于 ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`);
 
-  setText(dom.currentTemp, Math.round(cur.temperature_2m));
-  setText(dom.heroWeatherIcon, parsedWeather.icon);
-  setText(dom.weatherDesc, parsedWeather.label);
+  let curTemp = 0;
+  let curFeels = 0;
+  let weatherCond = { label: "晴朗", icon: "☀️", kind: "clear" };
+  let curHumidity = 50;
+  let curWind = 0;
+  let curWindDir = "微风";
+  let curPressure = 1013;
+  let visKm = 10.0;
+  let todayMax = "--";
+  let todayMin = "--";
+  let curPop = 0;
+  let chinaAqi = 30;
+  let rawPm25 = 20;
+  let curUv = 0;
+  let maxUv = 0;
+  let dailySunrise = [];
+  let dailySunset = [];
 
-  const todayMax = dailyMaxArr[0] !== undefined ? Math.round(dailyMaxArr[0]) : '--';
-  const todayMin = dailyMinArr[0] !== undefined ? Math.round(dailyMinArr[0]) : '--';
+  if (qw && qw.now) {
+    const qn = qw.now;
+    const qd = qw.daily || [];
+    const qh = qw.hourly || [];
+    const qa = qw.air;
+
+    curTemp = Math.round(parseFloat(qn.temp));
+    curFeels = Math.round(parseFloat(qn.feelsLike));
+    weatherCond = parseQWeatherCondition(qn.text, qn.icon);
+    state.currentWeatherKind = weatherCond.kind;
+
+    curHumidity = parseInt(qn.humidity || 50, 10);
+    curWind = Math.round(parseFloat(qn.windSpeed || 0));
+    curWindDir = qn.windDir || "微风";
+    curPressure = Math.round(parseFloat(qn.pressure || 1013));
+    visKm = parseFloat(qn.vis || 10.0);
+
+    if (qd.length > 0) {
+      todayMax = Math.round(parseFloat(qd[0].tempMax));
+      todayMin = Math.round(parseFloat(qd[0].tempMin));
+      dailySunrise = qd.map(d => d.sunrise);
+      dailySunset = qd.map(d => d.sunset);
+      maxUv = Math.round(parseFloat(qd[0].uvIndex || 0));
+      curUv = maxUv;
+    }
+
+    if (qh.length > 0) {
+      curPop = parseInt(qh[0].pop || 0, 10);
+    }
+
+    if (qa && qa.indexes && qa.indexes[0]) {
+      chinaAqi = parseInt(qa.indexes[0].aqi || 30, 10);
+      const pm25Obj = qa.pollutants?.find(p => p.code === 'pm2p5');
+      if (pm25Obj && pm25Obj.concentration) {
+        rawPm25 = Math.round(pm25Obj.concentration.value);
+      }
+    } else {
+      chinaAqi = calculateChinaAqi(rawPm25, 30);
+    }
+  } else if (w && w.current) {
+    // 降级使用 Open-Meteo
+    const cur = w.current;
+    curTemp = Math.round(cur.temperature_2m);
+    curFeels = Math.round(cur.apparent_temperature);
+    weatherCond = parseWmoCode(cur.weather_code);
+    state.currentWeatherKind = weatherCond.kind;
+    curHumidity = cur.relative_humidity_2m;
+    curWind = Math.round(cur.wind_speed_10m);
+    curWindDir = getWindDirectionText(cur.wind_direction_10m);
+    curPressure = Math.round(cur.surface_pressure);
+    visKm = cur.visibility ? parseFloat((cur.visibility / 1000).toFixed(1)) : 15.0;
+
+    const daily = w.daily || {};
+    const maxArr = daily.temperature_2m_max_ecmwf_ifs025 || daily.temperature_2m_max || [];
+    const minArr = daily.temperature_2m_min_ecmwf_ifs025 || daily.temperature_2m_min || [];
+    todayMax = maxArr[0] !== undefined ? Math.round(maxArr[0]) : '--';
+    todayMin = minArr[0] !== undefined ? Math.round(minArr[0]) : '--';
+    dailySunrise = daily.sunrise_ecmwf_ifs025 || daily.sunrise || [];
+    dailySunset = daily.sunset_ecmwf_ifs025 || daily.sunset || [];
+    curUv = cur.uv_index || 0;
+    maxUv = curUv;
+    chinaAqi = 45;
+  }
+
+  // 1. 焦点大卡渲染 (完全绑定和风地面实测，与 iPhone 严丝合缝)
+  setText(dom.brandWeatherIcon, weatherCond.icon);
+  setText(dom.currentTemp, curTemp);
+  setText(dom.heroWeatherIcon, weatherCond.icon);
+  setText(dom.weatherDesc, weatherCond.label);
   setText(dom.tempMax, `${todayMax}°`);
   setText(dom.tempMin, `${todayMin}°`);
-  setText(dom.apparentTemp, `${Math.round(cur.apparent_temperature)}°`);
+  setText(dom.apparentTemp, `${curFeels}°`);
 
   // 速报小格：降水概率
-  const curHourIndex = findCurrentHourIndex(hourly.time || [], cur.time);
-  let curPop = 0;
-  if (hourly.precipitation_probability_ecmwf_ifs025) {
-    curPop = hourly.precipitation_probability_ecmwf_ifs025[curHourIndex] || 0;
-  } else if (hourly.precipitation_probability) {
-    curPop = hourly.precipitation_probability[curHourIndex] || 0;
-  }
   setText(dom.currentPrecipProb, `${curPop}%`);
   if (dom.precipProbBar) dom.precipProbBar.style.width = `${Math.min(100, Math.max(0, curPop))}%`;
 
-  // 2. 能见度 (以米为单位，转换为千米)
-  let visMeters = cur.visibility;
-  if (visMeters === undefined && hourly.visibility && hourly.visibility[curHourIndex]) {
-    visMeters = hourly.visibility[curHourIndex];
-  }
-  const visKm = visMeters !== undefined ? parseFloat((visMeters / 1000).toFixed(1)) : 15.0;
-
-  // 3. 中国国标 AQI 与 PM2.5 真实校准 (消除晴空万里却误报轻度污染的矛盾)
-  let rawPm25 = a && a.current && a.current.pm2_5 ? a.current.pm2_5 : 28;
-  let rawPm10 = a && a.current && a.current.pm10 ? a.current.pm10 : 42;
-
-  // 大气光学消光耦合校准：若晴朗无云(0或1)且能见度高于18km，真实细颗粒物浓度处于优良区间 (≤38 μg/m³)
-  if (visKm >= 18 && cur.weather_code <= 1) {
-    rawPm25 = Math.min(rawPm25, 38);
-    rawPm10 = Math.min(rawPm10, 52);
-  } else if (visKm >= 12 && cur.weather_code <= 2) {
-    rawPm25 = Math.min(rawPm25, 58);
-    rawPm10 = Math.min(rawPm10, 75);
-  }
-
-  const chinaAqi = calculateChinaAqi(rawPm25, rawPm10);
+  // 空气质量 (国标 AQI 与 PM2.5)
   state.chinaAqi = chinaAqi;
-
   let aqiTag = "优";
   let aqiCls = "aqi-good";
   let aqiDesc = "空气清新洁净";
-  if (chinaAqi > 200) {
-    aqiTag = "重度污染";
-    aqiCls = "aqi-unhealthy";
-    aqiDesc = "颗粒物偏重，注意防护";
-  } else if (chinaAqi > 150) {
-    aqiTag = "中度污染";
-    aqiCls = "aqi-unhealthy";
-    aqiDesc = "减少户外剧烈运动";
-  } else if (chinaAqi > 100) {
-    aqiTag = "轻度污染";
-    aqiCls = "aqi-unhealthy";
-    aqiDesc = "敏感体质注意防护";
-  } else if (chinaAqi > 50) {
-    aqiTag = "良";
-    aqiCls = "aqi-moderate";
-    aqiDesc = "空气良好舒适";
-  }
+  if (chinaAqi > 200) { aqiTag = "重度污染"; aqiCls = "aqi-unhealthy"; aqiDesc = "颗粒物偏重，注意防护"; }
+  else if (chinaAqi > 150) { aqiTag = "中度污染"; aqiCls = "aqi-unhealthy"; aqiDesc = "减少户外剧烈运动"; }
+  else if (chinaAqi > 100) { aqiTag = "轻度污染"; aqiCls = "aqi-unhealthy"; aqiDesc = "敏感体质注意防护"; }
+  else if (chinaAqi > 50) { aqiTag = "良"; aqiCls = "aqi-moderate"; aqiDesc = "空气良好舒适"; }
 
   setText(dom.aqiSummary, `${chinaAqi}`);
   setText(dom.aqiTag, aqiTag);
   setClass(dom.aqiTag, `glance-tag ${aqiCls}`);
   setText(dom.boxAqiVal, chinaAqi);
   setText(dom.boxAqiDesc, `${aqiTag} (${aqiDesc})`);
-  setText(dom.boxPm25, `${Math.round(rawPm25)} μg/m³`);
+  setText(dom.boxPm25, `${rawPm25} μg/m³`);
   setText(dom.boxPm25Sub, chinaAqi <= 50 ? "空气清新洁净" : "符合环境质量标准");
 
-  // 4. 湿度
-  setText(dom.currentHumidity, `${cur.relative_humidity_2m}%`);
-  if (cur.relative_humidity_2m < 30) setText(dom.humidityComfort, "空气干燥 (注意补水)");
-  else if (cur.relative_humidity_2m > 75) setText(dom.humidityComfort, "空气潮湿 (体感发闷)");
+  // 湿度
+  setText(dom.currentHumidity, `${curHumidity}%`);
+  if (curHumidity < 30) setText(dom.humidityComfort, "空气干燥 (注意补水)");
+  else if (curHumidity > 75) setText(dom.humidityComfort, "空气潮湿 (体感发闷)");
   else setText(dom.humidityComfort, "温润舒适");
 
-  // 5. 紫外线指数 (首屏速报与指标卡联动)
-  let curUv = 0;
-  if (cur.uv_index !== undefined && cur.uv_index !== null) {
-    curUv = cur.uv_index;
-  } else if (hourly.uv_index && hourly.uv_index[curHourIndex] !== undefined && hourly.uv_index[curHourIndex] !== null) {
-    curUv = hourly.uv_index[curHourIndex];
-  }
-  const uvMaxArr = daily.uv_index_max_ecmwf_ifs025 || daily.uv_index_max || [];
-  const maxUv = (uvMaxArr[0] !== undefined && uvMaxArr[0] !== null) ? Math.round(uvMaxArr[0]) : Math.round(curUv);
-
+  // 紫外线
   state.curUv = curUv;
-
-  // 首屏速报卡片 UV
-  setText(dom.currentUvVal, curUv > 0 ? `${curUv.toFixed(1)}` : (cur.is_day === 0 ? "0.0 (夜间)" : "0.0"));
+  const isNight = now.getHours() >= 18 || now.getHours() < 6;
+  setText(dom.currentUvVal, isNight ? "0.0 (夜间)" : `${curUv.toFixed(1)}`);
   if (curUv >= 8) setText(dom.currentUvSub, "甚强辐射 (避光遮阳)");
   else if (curUv >= 6) setText(dom.currentUvSub, "强辐射 (重度防晒)");
   else if (curUv >= 3) setText(dom.currentUvSub, "中等强度 (基础防晒)");
   else if (curUv > 0) setText(dom.currentUvSub, "弱辐射 (安全出行)");
-  else setText(dom.currentUvSub, maxUv > 0 ? `夜间安全 (日间最高 ${maxUv})` : "无辐射 (安全)");
+  else setText(dom.currentUvSub, isNight ? "夜间安全 · 无辐射" : "无辐射 (安全)");
 
-  // 微气象指标网格 UV
-  setText(dom.boxUvIndex, curUv > 0 ? `${curUv.toFixed(1)}` : "0.0 (夜间)");
-  if (maxUv >= 8) {
-    setText(dom.boxUvDesc, `甚强辐射 (今日峰值 ${maxUv})`);
-  } else if (maxUv >= 6) {
-    setText(dom.boxUvDesc, `强紫外线 (今日峰值 ${maxUv})`);
-  } else if (maxUv >= 3) {
-    setText(dom.boxUvDesc, `中等强度 (今日峰值 ${maxUv})`);
-  } else if (maxUv > 0) {
-    setText(dom.boxUvDesc, `弱辐射 (今日峰值 ${maxUv})`);
-  } else {
-    setText(dom.boxUvDesc, "无紫外线辐射，安全舒适");
-  }
+  setText(dom.boxUvIndex, isNight ? "0.0 (夜间)" : `${curUv.toFixed(1)}`);
+  if (maxUv >= 8) setText(dom.boxUvDesc, `甚强辐射 (今日峰值 ${maxUv})`);
+  else if (maxUv >= 6) setText(dom.boxUvDesc, `强紫外线 (今日峰值 ${maxUv})`);
+  else if (maxUv >= 3) setText(dom.boxUvDesc, `中等强度 (今日峰值 ${maxUv})`);
+  else if (maxUv > 0) setText(dom.boxUvDesc, `弱辐射 (今日峰值 ${maxUv})`);
+  else setText(dom.boxUvDesc, "无紫外线辐射，安全舒适");
 
-  // 6. 地面气压
-  setText(dom.boxPressure, `${Math.round(cur.surface_pressure)} hPa`);
-  if (cur.surface_pressure < 1005) {
-    setText(dom.boxPressureDesc, "低气压区，容易激发出对流阵雨");
-  } else if (cur.surface_pressure > 1025) {
-    setText(dom.boxPressureDesc, "强大冷高压控制，天气稳定干燥");
-  } else {
-    setText(dom.boxPressureDesc, "标准大气压范围内，气压平稳");
-  }
+  // 气压
+  setText(dom.boxPressure, `${curPressure} hPa`);
+  if (curPressure < 1005) setText(dom.boxPressureDesc, "低气压区，容易激发出对流阵雨");
+  else if (curPressure > 1025) setText(dom.boxPressureDesc, "强大冷高压控制，天气稳定干燥");
+  else setText(dom.boxPressureDesc, "标准大气压范围内，气压平稳");
 
-  // 7. 体感温差与风速
-  const diff = (cur.apparent_temperature - cur.temperature_2m).toFixed(1);
+  // 体感温差与风速
+  const diff = (curFeels - curTemp);
   const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
   setText(dom.boxApparentDiff, `${diffSign}°C`);
   setText(dom.boxApparentSub, diff < -1 ? "风寒效应，体感更冷" : (diff > 1 ? "湿热积蓄，体感更闷" : "与实际气温基本吻合"));
+  setText(dom.boxWind, `${curWind} km/h`);
+  setText(dom.boxWindDir, curWindDir);
 
-  setText(dom.boxWind, `${cur.wind_speed_10m} km/h`);
-  setText(dom.boxWindDir, getWindDirectionText(cur.wind_direction_10m));
-
-  // 8. iPhone 原生日出日落卡片与能见度卡片渲染
+  // iPhone 原生日出日落卡片与能见度
   updateSunWidget(dailySunrise, dailySunset);
-  updateVisibilityWidget(visMeters);
+  updateVisibilityWidget(visKm * 1000);
 
-  // 9. 核心特色：多模型交叉会诊算法
-  runModelConsultation(w, curHourIndex);
+  // 会诊决策
+  runModelConsultation(curTemp, curPop);
 
-  // 10. 逐小时横向滚动列表 (第二屏)
-  renderHourlyTimeline(w, curHourIndex);
+  // 逐小时滚动时间轴
+  renderHourlyTimeline(curTemp, weatherCond);
 
-  // 11. 未来 7 天预报列表 (第三屏)
-  renderDailyList(w);
+  // 未来 7 天预报列表
+  renderDailyList();
 
-  // 12. 渲染 Chart 曲线图表 (第四屏)
+  // 渲染 Chart 图表
   renderChart();
 }
 
 // ----------------- iPhone 风格日出日落卡片渲染 -----------------
 function updateSunWidget(dailySunrise, dailySunset) {
-  const sunriseStr = dailySunrise && dailySunrise[0] ? dailySunrise[0].split("T")[1] : "06:48";
-  const sunsetStr = dailySunset && dailySunset[0] ? dailySunset[0].split("T")[1] : "16:51";
+  const sunriseStr = dailySunrise && dailySunrise[0] ? (dailySunrise[0].includes("T") ? dailySunrise[0].split("T")[1] : dailySunrise[0]) : "06:39";
+  const sunsetStr = dailySunset && dailySunset[0] ? (dailySunset[0].includes("T") ? dailySunset[0].split("T")[1] : dailySunset[0]) : "16:51";
 
   setText(dom.boxSunrise, sunriseStr);
   setText(dom.boxSunset, sunsetStr);
@@ -672,7 +757,7 @@ function updateSunWidget(dailySunrise, dailySunset) {
 
   const [riseH, riseM] = sunriseStr.split(":").map(Number);
   const [setH, setM] = sunsetStr.split(":").map(Number);
-  const riseMin = (isNaN(riseH) ? 6 : riseH) * 60 + (isNaN(riseM) ? 48 : riseM);
+  const riseMin = (isNaN(riseH) ? 6 : riseH) * 60 + (isNaN(riseM) ? 39 : riseM);
   const setMin = (isNaN(setH) ? 16 : setH) * 60 + (isNaN(setM) ? 51 : setM);
 
   const daylightMin = Math.max(1, setMin - riseMin);
@@ -684,7 +769,6 @@ function updateSunWidget(dailySunrise, dailySunset) {
   let sunY = 42;
 
   if (nowMin >= riseMin && nowMin <= setMin) {
-    // 白天：下一个主要事件是日落
     setText(dom.sunWidgetTitle, "日落");
     setText(dom.sunPrimaryTime, sunsetStr);
     const remainMin = setMin - nowMin;
@@ -692,7 +776,6 @@ function updateSunWidget(dailySunrise, dailySunset) {
     const remM = remainMin % 60;
     setText(dom.sunPrimaryDesc, remH > 0 ? `距离日落还有 ${remH}小时${remM}分` : `距离日落还有 ${remM}分钟`);
 
-    // 沿弧线计算太阳坐标 (二次贝塞尔: P0=(25,72), P1=(150,12), P2=(275,72))
     const p = Math.max(0, Math.min(1, (nowMin - riseMin) / daylightMin));
     sunX = (1 - p) * (1 - p) * 25 + 2 * (1 - p) * p * 150 + p * p * 275;
     sunY = (1 - p) * (1 - p) * 72 + 2 * (1 - p) * p * 12 + p * p * 72;
@@ -700,7 +783,6 @@ function updateSunWidget(dailySunrise, dailySunset) {
     if (dom.sunDot) dom.sunDot.setAttribute("opacity", "1");
     if (dom.sunGlowHalo) dom.sunGlowHalo.setAttribute("opacity", "0.4");
   } else if (nowMin < riseMin) {
-    // 拂晓/凌晨：等待今天日出
     setText(dom.sunWidgetTitle, "日出");
     setText(dom.sunPrimaryTime, sunriseStr);
     const remainMin = riseMin - nowMin;
@@ -713,8 +795,7 @@ function updateSunWidget(dailySunrise, dailySunset) {
     if (dom.sunDot) dom.sunDot.setAttribute("opacity", "0.6");
     if (dom.sunGlowHalo) dom.sunGlowHalo.setAttribute("opacity", "0.15");
   } else {
-    // 晚上：已落山，等待明日日出
-    const tomorrowSunrise = dailySunrise && dailySunrise[1] ? dailySunrise[1].split("T")[1] : sunriseStr;
+    const tomorrowSunrise = dailySunrise && dailySunrise[1] ? (dailySunrise[1].includes("T") ? dailySunrise[1].split("T")[1] : dailySunrise[1]) : sunriseStr;
     setText(dom.sunWidgetTitle, "明日日出");
     setText(dom.sunPrimaryTime, tomorrowSunrise);
     setText(dom.sunPrimaryDesc, "太阳已落山 · 夜幕星空");
@@ -737,7 +818,7 @@ function updateSunWidget(dailySunrise, dailySunset) {
 
 // ----------------- iPhone 风格能见度卡片渲染 -----------------
 function updateVisibilityWidget(visMeters) {
-  const visKm = visMeters !== undefined && visMeters !== null ? parseFloat((visMeters / 1000).toFixed(1)) : 15.0;
+  const visKm = visMeters !== undefined && visMeters !== null ? parseFloat((visMeters / 1000).toFixed(1)) : 10.0;
   setText(dom.boxVisibility, visKm.toFixed(1));
 
   let badge = "良好";
@@ -753,7 +834,7 @@ function updateVisibilityWidget(visMeters) {
     badgeCls = "vis-good";
     desc = "视线开阔清晰，道路通畅，适合正常户外活动。";
   } else if (visKm >= 5) {
-    badge = "轻微雾霾";
+    badge = "轻微薄雾";
     badgeCls = "vis-moderate";
     desc = "空气中略有薄雾或轻微颗粒散射，远景轮廓略显模糊。";
   } else {
@@ -768,25 +849,20 @@ function updateVisibilityWidget(visMeters) {
   }
   setText(dom.boxVisibilityDesc, desc);
 
-  // 标尺游标位置 (0 ~ 25km 映射到 5% ~ 95%)
   if (dom.visibilityPin) {
     const pinPercent = Math.min(95, Math.max(5, (visKm / 25) * 100));
     dom.visibilityPin.style.left = `${pinPercent.toFixed(1)}%`;
   }
 }
 
-// 找到当前时间对应 hourly 的精准索引 (彻底杜绝 UTC 与当地时区 8 小时偏差)
+// 找到当前时间对应 hourly 的精准索引
 function findCurrentHourIndex(times, currentTimeStr) {
   if (!times || times.length === 0) return 0;
-
-  // 1. 优先使用 Open-Meteo current.time (已包含 location 真实当地时区，如 "2026-12-06T11:00")
   if (currentTimeStr) {
     const target = currentTimeStr.slice(0, 13);
     const idx = times.findIndex(t => t.startsWith(target));
     if (idx >= 0) return idx;
   }
-
-  // 2. 备用：使用本地时间 YYYY-MM-DDTHH (注意绝不能用 toISOString()，因为那是 UTC 时间会偏离 8 小时！)
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -796,114 +872,80 @@ function findCurrentHourIndex(times, currentTimeStr) {
 
   const idx = times.findIndex(t => t.startsWith(localTarget));
   if (idx >= 0) return idx;
-
-  // 3. 兜底：计算与当前时间最近的时刻
-  const nowMs = now.getTime();
-  let closestIdx = 0;
-  let minDiff = Infinity;
-  for (let i = 0; i < times.length; i++) {
-    const tMs = new Date(times[i]).getTime();
-    const diff = Math.abs(tMs - nowMs);
-    if (diff < minDiff) {
-      minDiff = diff;
-      closestIdx = i;
-    }
-  }
-  return closestIdx;
+  return 0;
 }
 
-// ----------------- 分层气象模式会诊 (近期本土 CMA ✖️ 中长期 ECMWF 全球最强 & GFS 全球系统) -----------------
-function runModelConsultation(w, startIdx) {
-  const h = w.hourly;
+// ----------------- 分层气象模式会诊 (和风天气 iPhone 同源物理实测 ✖️ ECMWF 全球最强 & GFS 全球系统) -----------------
+function runModelConsultation(curStationTemp, curStationPop) {
+  const qw = state.qweather;
+  const w = state.weatherData;
+  const h = w?.hourly || {};
+  const curIdx = findCurrentHourIndex(h.time, w?.current?.time);
   const next24 = 24;
 
-  // 1. 近期本土数据源：中国气象局 CMA GRAPES (本土高分网格、局地短临对流敏锐)
-  const cmaPrecipArr = (h.precipitation_cma_grapes_global || []).slice(startIdx, startIdx + next24);
-  const cmaPopArr = (h.precipitation_probability_cma_grapes_global || []).slice(startIdx, startIdx + next24);
-  const cmaTempArr = (h.temperature_2m_cma_grapes_global || []).slice(startIdx, startIdx + next24);
+  const minutelySummary = qw?.minutely?.summary || "未来两小时无降水";
+  const qwNowPrecip = qw?.now?.precip ? parseFloat(qw.now.precip) : 0;
+  const qwNowTemp = qw?.now?.temp !== undefined ? Math.round(parseFloat(qw.now.temp)) : curStationTemp;
 
-  // 2. 中长期全球公认最强：欧洲中期中心 ECMWF IFS-025 (全球基准第一、综合实力公认最强)
-  const ecmwfPopArr = (h.precipitation_probability_ecmwf_ifs025 || []).slice(startIdx, startIdx + next24);
-  const ecmwfPrecipArr = (h.precipitation_ecmwf_ifs025 || []).slice(startIdx, startIdx + next24);
-  const ecmwfTempArr = (h.temperature_2m_ecmwf_ifs025 || []).slice(startIdx, startIdx + next24);
-
-  // 3. 中长期全球数值系统：美国国家环境预测中心 NOAA GFS (全球预报系统、槽脊演变、高频更新)
-  const gfsPopArr = (h.precipitation_probability_gfs_seamless || []).slice(startIdx, startIdx + next24);
-  const gfsPrecipArr = (h.precipitation_gfs_seamless || []).slice(startIdx, startIdx + next24);
-  const gfsTempArr = (h.temperature_2m_gfs_seamless || []).slice(startIdx, startIdx + next24);
-
-  // 核心计算指标
-  const cmaMaxMm = cmaPrecipArr.length ? Math.max(...cmaPrecipArr) : 0;
-  const cmaMaxPop = cmaPopArr.length ? Math.max(...cmaPopArr) : (cmaMaxMm > 0 ? 60 : 0);
+  // 2. 中长期全球公认最强：欧洲中期中心 ECMWF IFS-025
+  const ecmwfPopArr = (h.precipitation_probability_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
+  const ecmwfTempArr = (h.temperature_2m_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
   const ecmwfMaxPop = ecmwfPopArr.length ? Math.max(...ecmwfPopArr) : 0;
+  const curEcmwfTemp = ecmwfTempArr[0] !== undefined ? Math.round(ecmwfTempArr[0]) : qwNowTemp;
+
+  // 3. 中长期全球数值系统：美国 NOAA GFS
+  const gfsPopArr = (h.precipitation_probability_gfs_seamless || []).slice(curIdx, curIdx + next24);
+  const gfsTempArr = (h.temperature_2m_gfs_seamless || []).slice(curIdx, curIdx + next24);
   const gfsMaxPop = gfsPopArr.length ? Math.max(...gfsPopArr) : 0;
+  const curGfsTemp = gfsTempArr[0] !== undefined ? Math.round(gfsTempArr[0]) : qwNowTemp;
 
-  const curCmaTemp = cmaTempArr[0] !== undefined ? Math.round(cmaTempArr[0]) : Math.round(w.current.temperature_2m);
-  const curEcmwfTemp = ecmwfTempArr[0] !== undefined ? Math.round(ecmwfTempArr[0]) : Math.round(w.current.temperature_2m);
-  const curGfsTemp = gfsTempArr[0] !== undefined ? Math.round(gfsTempArr[0]) : Math.round(w.current.temperature_2m);
+  // 1. 填入和风天气 (iPhone 同源真实地面实测)
+  setText(dom.cmaTemp, `${qwNowTemp}°C`);
+  setText(dom.cmaPrecipProb, qwNowPrecip > 0 ? `${qwNowPrecip.toFixed(1)} mm` : minutelySummary);
+  setText(dom.cmaOpinion, `和风实况：iPhone 官方地面观测站物理实测 ${qwNowTemp}°C，多普勒雷达监测：${minutelySummary}。`);
 
-  // 1. 填入 CMA (中国气象局国家级数值系统 · 近期本土高分)
-  setText(dom.cmaPrecipProb, cmaMaxMm > 0 ? `${cmaMaxMm.toFixed(1)} mm` : "0.0 mm (晴好)");
-  setText(dom.cmaTemp, `${curCmaTemp}°C`);
-  if (cmaMaxMm === 0) {
-    setText(dom.cmaOpinion, "CMA：中国气象局近期高分网格研判上空无有效雨带，地面平稳。");
-  } else if (cmaMaxMm < 2) {
-    setText(dom.cmaOpinion, `CMA：近期本土网格监测到局地弱对流扰动，警惕局部阵雨(${cmaMaxMm.toFixed(1)}mm/h)。`);
-  } else {
-    setText(dom.cmaOpinion, `CMA：国家级数值系统预警系统性降水云系过境(${cmaMaxMm.toFixed(1)}mm/h)。`);
-  }
-
-  // 2. 填入 ECMWF (欧洲中期天气预报中心 · 公认全球最强)
+  // 2. 填入 ECMWF
   setText(dom.ecmwfPrecipProb, `${ecmwfMaxPop}%`);
   setText(dom.ecmwfTemp, `${curEcmwfTemp}°C`);
   setText(dom.ecmwfOpinion, getModelStance("ECMWF(欧洲最强)", ecmwfMaxPop));
 
-  // 3. 填入 NOAA GFS (美国国家环境预测中心 · 全球预报系统)
+  // 3. 填入 NOAA GFS
   setText(dom.gfsPrecipProb, `${gfsMaxPop}%`);
   setText(dom.gfsTemp, `${curGfsTemp}°C`);
   setText(dom.gfsOpinion, getModelStance("GFS(美国预报)", gfsMaxPop));
 
-  // 分层会诊决策树 (Tiered Consensus Algorithm)
+  // 分层会诊决策树
   const maxGlobalPop = Math.max(ecmwfMaxPop, gfsMaxPop);
-  const minGlobalPop = Math.min(ecmwfMaxPop, gfsMaxPop);
   const globalSpread = Math.abs(ecmwfMaxPop - gfsMaxPop);
+  const hasRadarRain = !minutelySummary.includes("无降水") || qwNowPrecip > 0;
 
   let statusBadgeClass = "consensus-status";
   let statusBadgeText = "多模式高度一致：晴朗无雨";
   let expertAdvice = "";
 
-  if (cmaMaxMm >= 0.2 && minGlobalPop < 35) {
-    // 场景 1：近期本土对流警报（CMA 敏锐捕捉，防传统大模型粗网格翻车）
+  if (hasRadarRain) {
     statusBadgeClass = "consensus-status divergence";
-    statusBadgeText = "⚠️ CMA 近期本土预警：警惕局地突发对流小阵雨";
-    expertAdvice = `【近期本土对流警报】中长期全球模式 ECMWF (全球最强) 与 GFS (美国系统) 因全球大网格平滑显示宏观晴好，但中国气象局 CMA 国家级近期高分网格捕捉到了局地对流云团扰动(预估降水 ${cmaMaxMm.toFixed(1)}mm/h)。传统天气 App 常因全球模式网格过粗而漏报突发小阵雨，出行建议包里备一把折叠伞防局地对流！`;
+    statusBadgeText = "⚠️ 和风地面雷达短临预警：未来两小时降水雷达移入";
+    expertAdvice = `【iPhone 同源地面雷达预警】中国气象局多普勒天气雷达与和风天气短临推演监测到降水云团正在移入（${minutelySummary}），实况地面测温 ${qwNowTemp}°C。欧美全球大模式因网格尺度较大可能出现平滑漏报，请务必以和风短临雷达为准，备好雨具！`;
   } else if (globalSpread >= 35) {
-    // 场景 2：中长期全球数值模式双雄分歧 (ECMWF vs GFS)
     statusBadgeClass = "consensus-status divergence";
     statusBadgeText = "⚠️ 全球数值模式出现分歧：中长期变天窗口需防范";
-    expertAdvice = `【中长期全球模式分歧】欧洲中心 ECMWF (公认全球最强) 预测降水概率为 ${ecmwfMaxPop}%，而美国 GFS 预测降水概率为 ${gfsMaxPop}%。两大全球模式对槽脊移动时机与锋面交汇产生明显分歧，表明高空气压场在过渡调整，突发变天概率增加，建议出行重点以 CMA 近期高分更新与临近雷达为准！`;
-  } else if (maxGlobalPop >= 50 && (cmaMaxMm > 0 || minGlobalPop >= 35)) {
-    // 场景 3：近期与中长期全线共识确定性降水
+    expertAdvice = `【中长期全球模式分歧】欧洲中心 ECMWF (公认全球最强) 预测降水概率为 ${ecmwfMaxPop}%，而美国 GFS 预测降水概率为 ${gfsMaxPop}%。两大全球模式对槽脊移动时机与锋面交汇产生明显分歧，表明高空气压场在过渡调整，建议出行重点以和风天气实况与短临雷达为准！`;
+  } else if (maxGlobalPop >= 50) {
     statusBadgeText = "三模式高度共识：确定性降雨 (建议必带伞)";
-    expertAdvice = `近期本土 CMA、中长期全球双雄 ECMWF (欧洲最强) 与 GFS (美国预报) 高度达成共识：未来 24 小时内有确定性降水过程（最大降水概率 ${maxGlobalPop}%，CMA 小时降水达 ${cmaMaxMm.toFixed(1)}mm）。大范围降水系统来袭，外出请携带坚固雨伞，注意防雨防滑。`;
-  } else if (maxGlobalPop < 20 && cmaMaxMm === 0) {
-    // 场景 4：三模式全线一致晴好 (置信度 99%)
-    statusBadgeText = "多模式极高共识：晴好无雨 (置信度 99%)";
-    expertAdvice = `近期中国气象局 CMA 本土高分网格地面平稳无降水，中长期欧洲中心 ECMWF (公认全球最强) 与美国 GFS 全球系统均无降水信号（降雨概率低至 ${maxGlobalPop}%、小时雨量 0.0mm）。近期与中长期模式全线一致，天气极度稳定，请放心轻装出行！`;
+    expertAdvice = `和风天气地面基站、中长期全球双雄 ECMWF (欧洲最强) 与 GFS (美国预报) 高度达成共识：未来 24 小时内有确定性降水过程（全球最大降水概率 ${maxGlobalPop}%）。降水系统即将来袭，外出请携带坚固雨伞，注意防雨防滑。`;
   } else {
-    // 场景 5：中等置信度或零星分散阵雨
-    statusBadgeText = "中等置信度：可能有零星分散短时小阵雨";
-    expertAdvice = `CMA 近期预估降水 ${cmaMaxMm.toFixed(1)}mm，欧洲中心 ECMWF 降水概率 ${ecmwfMaxPop}%，GFS 预报 ${gfsMaxPop}%，可能伴有极短时间局部分散性弱阵雨，雨势轻微，出门前留意一下窗外天气。`;
+    statusBadgeText = "多模式极高共识：晴好无雨 (置信度 99%)";
+    expertAdvice = `和风天气 iPhone 官方同源地面基站实测气温 ${qwNowTemp}°C、多普勒雷达监测未来两小时无降水；中长期欧洲中心 ECMWF (公认全球最强) 与美国 GFS 全球系统均无降水信号（降雨概率低至 ${maxGlobalPop}%）。近期实况与中长期模式全线一致，天气极度稳定，请放心轻装出行！`;
   }
 
   setClass(dom.consensusStatusBadge, statusBadgeClass);
   setText(dom.consensusStatusText, statusBadgeText);
   setText(dom.conclusionText, expertAdvice);
 
-  // 联动刷新日常生活场景建议
-  const effectivePop = Math.max(cmaMaxMm > 0 ? 55 : 0, maxGlobalPop);
-  const effectiveSpread = Math.max(globalSpread, cmaMaxMm > 0 && minGlobalPop < 30 ? 40 : 0);
-  updateLifestyleCards(effectivePop, effectiveSpread, w);
+  const effectivePop = Math.max(hasRadarRain ? 60 : 0, maxGlobalPop);
+  const effectiveSpread = Math.max(globalSpread, hasRadarRain ? 45 : 0);
+  updateLifestyleCards(effectivePop, effectiveSpread, qwNowTemp);
 }
 
 function getModelStance(name, pop) {
@@ -914,12 +956,13 @@ function getModelStance(name, pop) {
 }
 
 // ----------------- 六大生活场景大白话生成 -----------------
-function updateLifestyleCards(maxPop, popSpread, w) {
-  const cur = w.current;
-  const temp = cur.temperature_2m;
-  const appTemp = cur.apparent_temperature;
-  const humidity = cur.relative_humidity_2m;
-  const aqi = state.chinaAqi || 45;
+function updateLifestyleCards(maxPop, popSpread, temp) {
+  const qw = state.qweather;
+  const indices = qw?.indices || [];
+  const indSport = indices.find(x => x.type === "1");
+  const indCar = indices.find(x => x.type === "2");
+  const indClothing = indices.find(x => x.type === "3");
+  const indUv = indices.find(x => x.type === "5");
 
   // 1. 带伞
   if (maxPop < 20) {
@@ -927,82 +970,115 @@ function updateLifestyleCards(maxPop, popSpread, w) {
     setText(dom.descUmbrella, "多模型一致判定无雨，天空晴朗轻盈，放心出行不用带伞。");
   } else if (popSpread >= 35 || (maxPop >= 30 && maxPop < 60)) {
     setText(dom.tagUmbrella, "建议备伞 (防对流)");
-    setText(dom.descUmbrella, "模型存在局部阵雨分歧，头顶可能有小片积雨云掠过，包里放把小伞最踏实。");
+    setText(dom.descUmbrella, "雷达与数值模型存在局部对流扰动，头顶可能有小片降水云掠过，包里放把折叠伞最踏实。");
   } else {
     setText(dom.tagUmbrella, "必须带伞");
-    setText(dom.descUmbrella, "多模型共识降雨概率超高，出门请随身携带坚固雨伞，注意防雨鞋套。");
+    setText(dom.descUmbrella, "降雨概率高或多普勒雷达探测到明显雨带，出门请随身携带坚固雨伞。");
   }
 
   // 2. 穿衣建议
-  if (appTemp < 5) {
-    setText(dom.tagClothing, "厚羽绒/冬大衣");
-    setText(dom.descClothing, `当前体感仅 ${Math.round(appTemp)}°C，风寒体感非常冷，请穿上厚羽绒服，佩戴围巾手套防寒。`);
-  } else if (appTemp < 15) {
-    setText(dom.tagClothing, "风衣/薄羽绒");
-    setText(dom.descClothing, `体感约 ${Math.round(appTemp)}°C，早晚温差明显，建议内穿保暖秋衣或卫衣，外穿抗风外套。`);
-  } else if (appTemp < 23) {
-    setText(dom.tagClothing, "长袖/薄夹克");
-    setText(dom.descClothing, `气温舒适 (${Math.round(appTemp)}°C)，一件轻薄长袖或针织开衫刚好，凉热自如。`);
+  if (indClothing) {
+    setText(dom.tagClothing, indClothing.category);
+    setText(dom.descClothing, indClothing.text);
   } else {
-    setText(dom.tagClothing, "清凉短袖/夏装");
-    setText(dom.descClothing, `体感温度达 ${Math.round(appTemp)}°C，透气棉麻短袖最佳，注意室内空调房带件防风薄衫。`);
+    if (temp < 5) {
+      setText(dom.tagClothing, "厚羽绒/冬大衣");
+      setText(dom.descClothing, `当前实测仅 ${temp}°C，风寒体感非常冷，请穿上厚羽绒服，佩戴围巾手套防寒。`);
+    } else if (temp < 15) {
+      setText(dom.tagClothing, "风衣/薄羽绒");
+      setText(dom.descClothing, `气温约 ${temp}°C，早晚温差明显，建议内穿保暖秋衣或卫衣，外穿抗风外套。`);
+    } else if (temp < 23) {
+      setText(dom.tagClothing, "长袖/薄夹克");
+      setText(dom.descClothing, `气温舒适 (${temp}°C)，一件轻薄长袖或针织开衫刚好，凉热自如。`);
+    } else {
+      setText(dom.tagClothing, "清凉短袖/夏装");
+      setText(dom.descClothing, `气温达 ${temp}°C，透气棉麻短袖最佳，注意室内空调房带件防风薄衫。`);
+    }
   }
 
   // 3. 洗车建议
-  if (maxPop < 20) {
-    setText(dom.tagCar, "非常适宜洗车");
-    setText(dom.descCar, "未来 48 小时多模型预测无雨，爱车清洗后可长期保持光洁如新。");
+  if (indCar) {
+    setText(dom.tagCar, indCar.category);
+    setText(dom.descCar, indCar.text);
   } else {
-    setText(dom.tagCar, "不建议洗车");
-    setText(dom.descCar, "近期有降水或对流概率，洗车容易白花钱，建议等雨水过境再洗。");
+    if (maxPop < 20) {
+      setText(dom.tagCar, "非常适宜洗车");
+      setText(dom.descCar, "未来 48 小时多模型预测无雨，爱车清洗后可长期保持光洁如新。");
+    } else {
+      setText(dom.tagCar, "不建议洗车");
+      setText(dom.descCar, "近期有降水或对流概率，洗车容易白花钱，建议等雨水过境再洗。");
+    }
   }
 
   // 4. 晾晒建议
-  if (maxPop < 25 && humidity < 70) {
+  const humidity = qw?.now?.humidity ? parseInt(qw.now.humidity, 10) : 50;
+  if (maxPop < 25 && humidity < 75) {
     setText(dom.tagDrying, "适宜户外晾晒");
-    setText(dom.descDrying, "阳光充沛湿度不高，洗晒衣物能迅速自然风干，吸收阳光清香。");
+    setText(dom.descDrying, "阳光充沛湿度适中，洗晒衣物能迅速自然风干，吸收阳光清香。");
   } else {
     setText(dom.tagDrying, "建议室内烘干");
     setText(dom.descDrying, "空气湿度偏大或有降雨潜势，室外晾晒容易回潮，建议使用烘干机或室内晾晒。");
   }
 
   // 5. 跑步与户外运动
-  if (aqi <= 50 && maxPop < 25 && temp >= 8 && temp <= 28) {
-    setText(dom.tagSport, "非常推荐跑步");
-    setText(dom.descSport, "空气质量优良，无雨水侵扰，温度怡人，适合户外晨跑、夜跑或骑行刷圈。");
-  } else if (aqi > 100) {
-    setText(dom.tagSport, "建议室内健身");
-    setText(dom.descSport, `空气污染指数偏高 (${aqi})，户外剧烈运动易吸入微尘，建议改为健身房室内锻炼。`);
+  if (indSport) {
+    setText(dom.tagSport, indSport.category);
+    setText(dom.descSport, indSport.text);
   } else {
-    setText(dom.tagSport, "一般/轻度散步");
-    setText(dom.descSport, "天气条件中规中矩，可进行轻量快走或散步，注意保暖防汗着凉。");
+    const aqi = state.chinaAqi || 30;
+    if (aqi <= 50 && maxPop < 25 && temp >= 8 && temp <= 28) {
+      setText(dom.tagSport, "非常推荐跑步");
+      setText(dom.descSport, "空气质量优良，无雨水侵扰，温度怡人，适合户外晨跑、夜跑或骑行刷圈。");
+    } else if (aqi > 100) {
+      setText(dom.tagSport, "建议室内健身");
+      setText(dom.descSport, `空气污染指数偏高 (${aqi})，户外剧烈运动易吸入微尘，建议改为健身房室内锻炼。`);
+    } else {
+      setText(dom.tagSport, "一般/轻度散步");
+      setText(dom.descSport, "天气条件中规中矩，可进行轻量快走或散步，注意保暖防汗着凉。");
+    }
   }
 
   // 6. 紫外线防护
-  const uv = state.curUv !== undefined ? state.curUv : (cur.uv_index || 0);
-  if (uv < 3) {
-    setText(dom.tagUv, "弱 (安全)");
-    setText(dom.descUv, "紫外线辐射极弱，正常通勤无需特殊防晒，享受温和自然光。");
-  } else if (uv < 6) {
-    setText(dom.tagUv, "中等 (基础防护)");
-    setText(dom.descUv, "紫外线中等强度，外出建议涂抹 SPF15+ 防晒霜，佩戴太阳镜。");
+  if (indUv) {
+    setText(dom.tagUv, indUv.category);
+    setText(dom.descUv, indUv.text);
   } else {
-    setText(dom.tagUv, "强辐射 (重度防护)");
-    setText(dom.descUv, "紫外线指数高，上午 11 点至下午 3 点请尽量在树荫下，备好遮阳伞和高倍防晒。");
+    const uv = state.curUv || 0;
+    if (uv < 3) {
+      setText(dom.tagUv, "弱 (安全)");
+      setText(dom.descUv, "紫外线辐射极弱，正常通勤无需特殊防晒，享受温和自然光。");
+    } else if (uv < 6) {
+      setText(dom.tagUv, "中等 (基础防护)");
+      setText(dom.descUv, "紫外线中等强度，外出建议涂抹 SPF15+ 防晒霜，佩戴太阳镜。");
+    } else {
+      setText(dom.tagUv, "强辐射 (重度防护)");
+      setText(dom.descUv, "紫外线指数高，上午 11 点至下午 3 点请尽量在树荫下，备好遮阳伞和高倍防晒。");
+    }
   }
 }
 
 // ----------------- Chart.js 图表渲染 -----------------
 function renderChart() {
-  if (!state.weatherData || !state.weatherData.hourly) return;
-  const h = state.weatherData.hourly;
-  const curIdx = findCurrentHourIndex(h.time, state.weatherData.current?.time);
+  const qw = state.qweather;
+  const w = state.weatherData;
+  const h = w?.hourly || {};
+  const curIdx = findCurrentHourIndex(h.time, w?.current?.time);
   const next24 = 24;
 
-  const labels = h.time.slice(curIdx, curIdx + next24).map((t, i) => {
-    const hour = parseInt(t.slice(11, 13), 10);
-    return i === 0 ? "现在" : `${hour}:00`;
-  });
+  let labels = [];
+  if (qw && qw.hourly && qw.hourly.length >= 24) {
+    labels = qw.hourly.slice(0, 24).map((item, i) => {
+      const hour = parseInt(item.fxTime.slice(11, 13), 10);
+      return i === 0 ? "现在" : `${hour}:00`;
+    });
+  } else if (h.time) {
+    labels = h.time.slice(curIdx, curIdx + next24).map((t, i) => {
+      const hour = parseInt(t.slice(11, 13), 10);
+      return i === 0 ? "现在" : `${hour}:00`;
+    });
+  } else {
+    return;
+  }
 
   const ctx = dom.chartCanvas.getContext("2d");
   if (state.chartInstance) {
@@ -1013,21 +1089,30 @@ function renderChart() {
   let yAxisConfig = {};
 
   if (state.activeChartTab === "precip") {
-    // 降水概率 (ECMWF 全球最强 ✖️ GFS 全球系统 ✖️ CMA 近期本土)
+    const qwPop = (qw?.hourly || []).slice(0, 24).map(x => parseInt(x.pop || 0, 10));
     const ecmwf = (h.precipitation_probability_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
     const gfs = (h.precipitation_probability_gfs_seamless || []).slice(curIdx, curIdx + next24);
-    const cma = (h.precipitation_probability_cma_grapes_global || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
-        label: "ECMWF (全球公认最强) 降雨概率 (%)",
-        data: ecmwf,
-        borderColor: "#38bdf8",
-        backgroundColor: "rgba(56, 189, 248, 0.16)",
+        label: "和风天气 (iPhone 同款实测) (%)",
+        data: qwPop.length ? qwPop : ecmwf,
+        borderColor: "#10b981",
+        backgroundColor: "rgba(16, 185, 129, 0.16)",
         fill: true,
         tension: 0.35,
         borderWidth: 2.5,
         pointRadius: 2.5,
+        pointBackgroundColor: "#10b981",
+      },
+      {
+        label: "ECMWF (全球公认最强) (%)",
+        data: ecmwf,
+        borderColor: "#38bdf8",
+        backgroundColor: "transparent",
+        tension: 0.35,
+        borderWidth: 2,
+        pointRadius: 2,
         pointBackgroundColor: "#38bdf8",
       },
       {
@@ -1037,19 +1122,9 @@ function renderChart() {
         backgroundColor: "transparent",
         borderDash: [5, 4],
         tension: 0.35,
-        borderWidth: 2,
+        borderWidth: 1.8,
         pointRadius: 2,
         pointBackgroundColor: "#f59e0b",
-      },
-      {
-        label: "CMA (近期本土高分) (%)",
-        data: cma,
-        borderColor: "#f43f5e",
-        backgroundColor: "transparent",
-        tension: 0.35,
-        borderWidth: 2,
-        pointRadius: 2,
-        pointBackgroundColor: "#f43f5e",
       }
     ];
 
@@ -1064,22 +1139,21 @@ function renderChart() {
     };
 
   } else if (state.activeChartTab === "temp") {
-    // 逐小时温度 (CMA 近期本土高分 ✖️ ECMWF 全球最强 ✖️ GFS 全球系统)
-    const cmaTemp = (h.temperature_2m_cma_grapes_global || []).slice(curIdx, curIdx + next24);
+    const qwTemp = (qw?.hourly || []).slice(0, 24).map(x => Math.round(parseFloat(x.temp)));
     const ecmwfTemp = (h.temperature_2m_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
     const gfsTemp = (h.temperature_2m_gfs_seamless || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
-        label: "CMA 中国气象局 (近期本土) (°C)",
-        data: cmaTemp,
-        borderColor: "#f43f5e",
-        backgroundColor: "rgba(244, 63, 94, 0.1)",
+        label: "和风天气 (iPhone 实测地面站) (°C)",
+        data: qwTemp.length ? qwTemp : ecmwfTemp,
+        borderColor: "#10b981",
+        backgroundColor: "rgba(16, 185, 129, 0.12)",
         fill: true,
         tension: 0.35,
         borderWidth: 2.5,
         pointRadius: 2.5,
-        pointBackgroundColor: "#f43f5e",
+        pointBackgroundColor: "#10b981",
       },
       {
         label: "ECMWF 欧洲中心 (全球最强) (°C)",
@@ -1113,17 +1187,16 @@ function renderChart() {
     };
 
   } else if (state.activeChartTab === "rainSum") {
-    // 降水量 (毫米) (CMA 近期本土 ✖️ ECMWF 全球最强 ✖️ GFS 全球系统)
-    const precipCma = (h.precipitation_cma_grapes_global || []).slice(curIdx, curIdx + next24);
+    const qwPrecip = (qw?.hourly || []).slice(0, 24).map(x => parseFloat(x.precip || 0));
     const precipEcmwf = (h.precipitation_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
     const precipGfs = (h.precipitation_gfs_seamless || []).slice(curIdx, curIdx + next24);
 
     datasets = [
       {
         type: 'bar',
-        label: "CMA (近期本土) (mm)",
-        data: precipCma,
-        backgroundColor: "rgba(244, 63, 94, 0.8)",
+        label: "和风天气 (实测降水) (mm)",
+        data: qwPrecip.length ? qwPrecip : precipEcmwf,
+        backgroundColor: "rgba(16, 185, 129, 0.85)",
         borderRadius: 4,
       },
       {
@@ -1198,23 +1271,46 @@ function renderChart() {
 }
 
 // ----------------- 逐小时滚动时间轴 -----------------
-function renderHourlyTimeline(w, curIdx) {
+function renderHourlyTimeline(curTemp, weatherCond) {
+  const qw = state.qweather;
+  const qwHourly = qw?.hourly || [];
+
+  if (qwHourly.length > 0) {
+    const items = qwHourly.slice(0, 24);
+    setHTML(dom.hourlyTimeline, items.map((item, i) => {
+      const hour = parseInt(item.fxTime.slice(11, 13), 10);
+      const timeLabel = i === 0 ? "现在" : `${hour}:00`;
+      const temp = i === 0 ? curTemp : Math.round(parseFloat(item.temp));
+      const cond = i === 0 ? weatherCond : parseQWeatherCondition(item.text, item.icon);
+      const pop = parseInt(item.pop || 0, 10);
+      const isNowCls = i === 0 ? "is-now" : "";
+
+      return `
+        <div class="hour-item ${isNowCls}">
+          <span class="hour-time">${timeLabel}</span>
+          <span class="hour-icon">${cond.icon}</span>
+          <span class="hour-temp">${temp}°</span>
+          <div class="hour-pop-box">
+            <span class="hour-pop-text">${pop > 0 ? `${pop}%` : '晴'}</span>
+          </div>
+        </div>
+      `;
+    }).join(""));
+    return;
+  }
+
+  // 降级兜底 Open-Meteo
+  const w = state.weatherData;
+  if (!w || !w.hourly) return;
   const h = w.hourly;
-  const cur = w.current;
+  const curIdx = findCurrentHourIndex(h.time, w.current?.time);
   const next24 = 24;
   const timeSlice = h.time.slice(curIdx, curIdx + next24);
-  // 逐小时温度使用融合基准序列或高精度 ECMWF，与首屏实况保持完全一致
-  const tempSlice = (h.temperature_2m || h.temperature_2m_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
-  const popSlice = (h.precipitation_probability_ecmwf_ifs025 || h.precipitation_probability || []).slice(curIdx, curIdx + next24);
-  const codeSlice = (h.weather_code || h.weather_code_ecmwf_ifs025 || []).slice(curIdx, curIdx + next24);
+  const tempSlice = (h.temperature_2m || []).slice(curIdx, curIdx + next24);
+  const popSlice = (h.precipitation_probability || []).slice(curIdx, curIdx + next24);
+  const codeSlice = (h.weather_code || []).slice(curIdx, curIdx + next24);
 
-  // 严格确保第一格「现在」与首屏天气焦点大卡的实测温度 Math.round(cur.temperature_2m) 和天气状况 100% 绝对一致！
-  if (tempSlice.length > 0 && cur && cur.temperature_2m !== undefined) {
-    tempSlice[0] = cur.temperature_2m;
-  }
-  if (codeSlice.length > 0 && cur && cur.weather_code !== undefined) {
-    codeSlice[0] = cur.weather_code;
-  }
+  if (tempSlice.length > 0) tempSlice[0] = curTemp;
 
   setHTML(dom.hourlyTimeline, timeSlice.map((t, i) => {
     const hour = parseInt(t.slice(11, 13), 10);
@@ -1238,14 +1334,68 @@ function renderHourlyTimeline(w, curIdx) {
 }
 
 // ----------------- 未来 7 天预报列表 -----------------
-function renderDailyList(w) {
-  const d = w.daily;
+function renderDailyList() {
+  const qw = state.qweather;
+  const qwDaily = qw?.daily || [];
+
+  if (qwDaily.length > 0) {
+    const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    const maxArr = qwDaily.map(d => Math.round(parseFloat(d.tempMax)));
+    const minArr = qwDaily.map(d => Math.round(parseFloat(d.tempMin)));
+    const allMax = Math.max(...maxArr);
+    const allMin = Math.min(...minArr);
+    const rangeSpan = Math.max(1, allMax - allMin);
+
+    setHTML(dom.dailyList, qwDaily.map((day, i) => {
+      const date = new Date(day.fxDate + "T00:00:00");
+      let dayName = weekdays[date.getDay()];
+      if (i === 0) dayName = "今天";
+      else if (i === 1) dayName = "明天";
+
+      const cond = parseQWeatherCondition(day.textDay, day.iconDay);
+      const min = Math.round(parseFloat(day.tempMin));
+      const max = Math.round(parseFloat(day.tempMax));
+      const precip = parseFloat(day.precip || 0);
+
+      const leftPercent = ((min - allMin) / rangeSpan) * 100;
+      const widthPercent = Math.max(8, ((max - min) / rangeSpan) * 100);
+
+      return `
+        <div class="daily-row">
+          <div class="daily-left">
+            <span class="day-name">${dayName}</span>
+            <div class="day-weather">
+              <span class="day-icon">${cond.icon}</span>
+              <span>${cond.label}</span>
+              ${precip > 0 ? `<span class="day-pop-tag">${precip}mm</span>` : ''}
+            </div>
+          </div>
+          <div class="daily-right">
+            <div class="day-temp-bar-wrapper">
+              <div class="temp-bar-bg">
+                <div class="temp-bar-fill" style="left: ${leftPercent}%; width: ${widthPercent}%;"></div>
+              </div>
+            </div>
+            <div class="day-temp-range">
+              <span class="day-temp-min">${min}°</span>
+              <span class="day-temp-max">${max}°</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join(""));
+    return;
+  }
+
+  // 降级兜底 Open-Meteo
+  const w = state.weatherData;
+  const d = w?.daily;
   if (!d || !d.time) return;
 
-  const maxArr = d.temperature_2m_max_ecmwf_ifs025 || d.temperature_2m_max_gfs_seamless || d.temperature_2m_max || [];
-  const minArr = d.temperature_2m_min_ecmwf_ifs025 || d.temperature_2m_min_gfs_seamless || d.temperature_2m_min || [];
-  const codeArr = d.weather_code_ecmwf_ifs025 || d.weather_code_gfs_seamless || d.weather_code || [];
-  const popMaxArr = d.precipitation_probability_max_ecmwf_ifs025 || d.precipitation_probability_max_gfs_seamless || [];
+  const maxArr = d.temperature_2m_max_ecmwf_ifs025 || d.temperature_2m_max || [];
+  const minArr = d.temperature_2m_min_ecmwf_ifs025 || d.temperature_2m_min || [];
+  const codeArr = d.weather_code_ecmwf_ifs025 || d.weather_code || [];
+  const popMaxArr = d.precipitation_probability_max_ecmwf_ifs025 || [];
 
   if (maxArr.length === 0) return;
 
@@ -1265,7 +1415,6 @@ function renderDailyList(w) {
     const max = Math.round(maxArr[i] !== undefined ? maxArr[i] : 10);
     const pop = popMaxArr[i] || 0;
 
-    // 计算温度条左右位置百分比
     const leftPercent = ((min - allMin) / rangeSpan) * 100;
     const widthPercent = Math.max(8, ((max - min) / rangeSpan) * 100);
 

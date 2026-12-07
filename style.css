@@ -1314,14 +1314,21 @@ body {
   height: 3px;
 }
 
-.cma-card::before { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+.qw-card::before { background: linear-gradient(90deg, #10b981, #06b6d4); }
+.cma-card::before { background: linear-gradient(90deg, #10b981, #06b6d4); }
 .ecmwf-card::before { background: linear-gradient(90deg, #38bdf8, #2563eb); }
 .gfs-card::before { background: linear-gradient(90deg, #f59e0b, #ef4444); }
 
+.badge-qw {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
 .badge-cma {
-  background: rgba(244, 63, 94, 0.15);
-  color: #f43f5e;
-  border-color: rgba(244, 63, 94, 0.3);
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.3);
 }
 
 .badge-gfs {
